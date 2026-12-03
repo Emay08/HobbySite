@@ -12,8 +12,7 @@
  * See public/swg-craft-calc.js for what the server does with them.
  */
 
-// Profession tabs. Artisan schematics show on every tab except the medical ones; Medic schematics
-// show on Doctor and Combat Medic.
+// Profession tabs. Artisan and Medic (the base professions) have tabs of their own.
 const PROFESSIONS = [
   { id: 'weaponsmith', label: 'Weaponsmith' },
   { id: 'armorsmith', label: 'Armorsmith' },
@@ -24,6 +23,8 @@ const PROFESSIONS = [
   { id: 'tailor', label: 'Tailor' },
   { id: 'doctor', label: 'Doctor' },
   { id: 'combatmedic', label: 'Combat Medic' },
+  { id: 'artisan', label: 'Artisan' },
+  { id: 'medic', label: 'Medic' },
 ];
 
 const ASSEMBLY = {
@@ -246,8 +247,11 @@ function buildCraftingData({ live, readFile, publicSchematics, publicTargets }) 
   const missing = [];
   const pub = publicSchematics ? new Set(publicSchematics) : null;
 
+  const seen = new Set(); // schematics.lua lists a few twice
   for (const p of live) {
     const id = templateKey(p).replace(/^draft_schematic\//, '');
+    if (seen.has(id)) continue;
+    seen.add(id);
     const text = readFile('object/draft_schematic/' + id + '.lua');
     if (!text) {
       missing.push(p);

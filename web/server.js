@@ -68,7 +68,10 @@ async function main() {
   // Small JSON bodies everywhere; the Show Order project save parses its own (larger) body
   // after the login check.
   const smallJson = express.json({ limit: '20kb' });
-  app.use((req, res, next) => (req.path.startsWith('/showorder/api/') ? next() : smallJson(req, res, next)));
+  // Show Order and the schematic include / exclude lists (admin + Crafting page) parse their own,
+  // larger bodies after the login check.
+  const ownBody = (p) => p.startsWith('/showorder/api/') || /^\/admin\/api\/users\/[^/]+\/schematics$/.test(p) || p === '/swg/api/craft-prefs';
+  app.use((req, res, next) => (ownBody(req.path) ? next() : smallJson(req, res, next)));
   app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: isProd ? '7d' : 0 }));
   // Links to /static files carry ?v=<hash of their contents>, so browsers fetch new copies
   // after each deploy instead of reusing week-old cached ones.

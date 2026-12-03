@@ -1,0 +1,18 @@
+<%- include('partials/head') %>
+<div class="page-head">
+  <div>
+    <p class="eyebrow"><a href="/admin">Admin</a> › <%= u.username %></p>
+    <h1>Crafting schematics</h1>
+  </div>
+  <div class="swg-head-actions">
+    <span id="sp-msg" class="muted small" aria-live="polite"></span>
+    <button id="sp-save" class="btn primary" type="button" disabled>Save</button>
+  </div>
+</div>
+<section class="card">
+  <p class="muted small">Ticked schematics are available to <strong><%= u.username %></strong> on the Crafting page; unticked ones aren’t sent to them at all. They can hide more for themselves, but never see one you’ve excluded.<% if (u.role === 'admin') { %> <strong>They’re an admin, so this only applies if you make them a user again.</strong><% } %><% if (u.nfs === false) { %> NFS-only schematics are already hidden from them (NFS content is off).<% } %></p>
+  <div id="sp-root" data-user="<%= u.username %>"><p class="muted">Loading…</p></div>
+</section>
+<script src="/static/schematic-picker.js?v=<%= assetV %>" defer></script>
+<script src="/static/admin-schematics.js?v=<%= assetV %>" defer></script>
+<%- include('partials/foot') %>

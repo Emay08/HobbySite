@@ -4,7 +4,6 @@
   const C = window.SwgCraft;
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const MEDICAL = ['doctor', 'combatmedic'];
   const SLOT_KIND = { 1: 'identical', 2: 'mixed', 3: 'optional, identical', 4: 'optional' };
   const LS = 'swg.craft';
 
@@ -14,6 +13,7 @@
   let saved = []; // [{ name, schematic, target, updatedAt }]
   const savedCache = {}; // name → full doc
   let result = null;
+  let hidden = new Set(); // schematics you've hidden for yourself (My schematics)
 
   const prefs = (() => {
     try {
@@ -22,7 +22,18 @@
       return {};
     }
   })();
-  const state = { prof: prefs.prof || 'weaponsmith', id: prefs.id || null, showAll: !!prefs.showAll, showFixed: !!prefs.showFixed, search: '', itemName: '' };
+  const state = { prof: prefs.prof || 'weaponsmith', id: prefs.id || null, showAll: !!prefs.showAll, showFixed: !!prefs.showFixed, search: '', itemName: '', slot: null };
+
+  // Ship Builder slots → the component type its saved parts are filed under
+  const SLOT_TYPE = { reactor: 'reactor', engine: 'engine', shield: 'shield_generator', armor: 'armor', capacitor: 'weapon_capacitor', booster: 'booster', droid_interface: 'droid_interface', weapon: 'weapon' };
+  const TYPE_LABEL = { reactor: 'reactor', engine: 'engine', shield_generator: 'shield generator', armor: 'armor', weapon_capacitor: 'capacitor', booster: 'booster', droid_interface: 'droid interface', weapon: 'weapon' };
+  const slotName = (slot) => C.attrLabel(String(slot).replace(/_(\d+)$/, (m, n) => ' ' + (Number(n) + 1)));
+  const shipPart = (s) => (s ? C.shipPartInfo(s, data.targets[s.t]) : null);
+  /** does a schematic make a part for the slot we came from? */
+  const fitsSlot = (s) => {
+    const info = shipPart(s);
+    return !!info && info.type === state.slot.type && (info.launcher || null) === state.slot.launcher;
+  };
   const inputs = {}; // schematic id → inputs
   const remember = () => {
     try {
@@ -57,11 +68,8 @@
   }
 
   // ---------- professions & list ----------
-  function inTab(s, tab) {
-    if (s.p.includes(tab)) return true;
-    if (MEDICAL.includes(tab)) return s.p.includes('medic');
-    return s.p.includes('artisan');
-  }
+  // every profession has its own tab (Artisan and Medic included)
+  const inTab = (s, tab) => s.p.includes(tab);
   const nfsOn = () => !window.SwgNfs || window.SwgNfs.on();
   const category = (s) => {
     const parts = s.t.replace(/^tangible\//, '').split('/');
@@ -78,7 +86,9 @@
 
   function renderList() {
     const q = state.search.trim().toLowerCase();
-    const shown = data.schematics.filter((s) => inTab(s, state.prof) && (state.showAll || s.st) && (nfsOn() || !s.nfs) && (!q || s.n.toLowerCase().includes(q)));
+    const slotOnly = !!(state.slot && state.slot.only && state.prof === 'shipwright');
+    const shown = data.schematics.filter((s) => inTab(s, state.prof) && !hidden.has(s.id) && (state.showAll || s.st) && (nfsOn() || !s.nfs) && (!q || s.n.toLowerCase().includes(q)) && (!slotOnly || fitsSlot(s)));
+    renderSlotBar(slotOnly);
     const groups = new Map();
     for (const s of shown) {
       const c = category(s);
@@ -86,8 +96,7 @@
       groups.get(c).push(s);
     }
     const keys = [...groups.keys()].sort((a, b) => a.localeCompare(b));
-    const tag = (s) =>
-      s.p.includes(state.prof) ? '' : s.p.includes('artisan') ? '<span class="cr-tag">Artisan</span>' : s.p.includes('medic') ? '<span class="cr-tag">Medic</span>' : '';
+    const tag = () => '';
     $('#cr-list').innerHTML = keys
       .map(
         (k) =>
@@ -102,7 +111,32 @@
           '</div>',
       )
       .join('');
-    $('#cr-count').textContent = shown.length + ' schematic' + (shown.length === 1 ? '' : 's');
+    const mine = data.schematics.filter((s) => inTab(s, state.prof) && hidden.has(s.id)).length;
+    $('#cr-count').textContent = shown.length + ' schematic' + (shown.length === 1 ? '' : 's') + (mine ? ` · ${mine} hidden in My schematics` : '');
+  }
+
+  function renderSlotBar(slotOnly) {
+    const bar = $('#cr-slotbar');
+    bar.hidden = !state.slot;
+    if (!state.slot) return;
+    const what = state.slot.launcher ? state.slot.launcher + ' launcher' : TYPE_LABEL[state.slot.type] || 'part';
+    bar.innerHTML = `Crafting ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${esc(what)} for the Ship Builder’s <strong>${esc(slotName(state.slot.slot))}</strong> slot. ` +
+      (slotOnly ? '<button type="button" class="link small" data-slot-all>Show every schematic</button>' : state.prof === 'shipwright' ? `<button type="button" class="link small" data-slot-only>Only ${esc(what)}s</button>` : '') +
+      ' · <a class="small" href="/swg/ships">Back to the Ship Builder</a>';
+  }
+
+  /** The "goes into the Ship Builder" line on a ship part. */
+  function renderShipLine() {
+    const el = $('#cr-ship');
+    const s = schem();
+    const info = shipPart(s);
+    el.hidden = !info;
+    if (!info) return;
+    const what = info.launcher ? info.launcher + ' launcher' : TYPE_LABEL[info.type];
+    const use = state.itemName && state.slot && fitsSlot(s) ? ` <a class="btn primary cr-use" href="/swg/ships?use=${encodeURIComponent(state.itemName)}&slot=${encodeURIComponent(state.slot.slot)}">Put “${esc(state.itemName)}” in ${esc(slotName(state.slot.slot))}</a>` : '';
+    el.innerHTML = state.itemName
+      ? `Saved as a crafted ${esc(what)} (Mk ${info.tier}): pick it in any ${esc(what)} slot of the Ship Builder.${use}`
+      : `Saving this also adds it to the Ship Builder as a crafted ${esc(what)}.`;
   }
 
   // ---------- the schematic ----------
@@ -135,6 +169,7 @@
     $('#cr-notes').hidden = !notes.length;
     $('#cr-notes').textContent = notes.join(' ');
     $('#cr-item-name').textContent = state.itemName ? 'Editing “' + state.itemName + '”' : '';
+    renderShipLine();
 
     // resources
     document.querySelectorAll('input[name=cr-mode]').forEach((r) => (r.checked = r.value === inp.mode));
@@ -457,7 +492,7 @@
 
   function onClick(e) {
     const t = e.target.closest('button, [data-close]');
-    if (!t) return;
+    if (!t || (e.target.closest('.sp') && !t.id)) return; // the My schematics list handles its own clicks
     if (t.classList.contains('cr-prof')) {
       state.prof = t.dataset.prof;
       remember();
@@ -479,10 +514,17 @@
       if (!sel.props.some((p) => p[0] === name)) sel.props.push([name, 0, 0, '', false]);
       renderComponents();
     } else if (t.id === 'cr-saveload' || t.id === 'cr-save-quick') openPanel(t.id === 'cr-save-quick');
+    else if (t.id === 'cr-mine') openMine();
+    else if (t.id === 'cr-mine-save') saveMine();
+    else if (t.hasAttribute('data-close-mine')) $('#cr-mine-panel').hidden = true;
     else if (t.hasAttribute('data-close')) $('#cr-panel').hidden = true;
     else if (t.classList.contains('cr-load')) loadItem(t.dataset.name);
     else if (t.classList.contains('cr-del')) deleteItem(t.dataset.name);
     else if (t.id === 'cr-export') exportAll();
+    else if (t.hasAttribute('data-slot-all') || t.hasAttribute('data-slot-only')) {
+      state.slot.only = t.hasAttribute('data-slot-only');
+      renderList();
+    }
   }
 
   // ---------- saving ----------
@@ -535,12 +577,35 @@
       state.itemName = r.name;
       delete savedCache[r.name.toLowerCase()];
       msg.textContent = 'Saved “' + r.name + '”.';
+      const shipMsg = await toShipBuilder(r.name, schem(), result.props);
+      if (shipMsg) msg.textContent += ' ' + shipMsg;
+      renderShipLine();
       $('#cr-item-name').textContent = 'Editing “' + r.name + '”';
       await loadSavedList();
       renderSaved();
       renderComponents();
     } catch (e) {
       msg.textContent = e.message;
+    }
+  }
+
+  /**
+   * A crafted ship part also goes into the Ship Builder's saved components (kind 'crafted'), under
+   * the same name. A looted part or RE project with that name is left alone.
+   */
+  async function toShipBuilder(name, s, props) {
+    const info = shipPart(s);
+    if (!info) return '';
+    try {
+      const existing = await api('/components/' + encodeURIComponent(name)).then((r) => r.component).catch(() => null);
+      if (existing && existing.kind !== 'crafted') return 'The Ship Builder already has a ' + (existing.kind === 're' ? 'RE project' : 'looted part') + ' called “' + name + '”, so it wasn’t added there — save it under another name.';
+      const values = {};
+      for (const [n, v] of props) if (Number.isFinite(v) && Object.keys(values).length < 60) values[n] = Math.round(v * 1e4) / 1e4;
+      const ship = C.shipFields(info, props.map(([n, v]) => ({ name: n, value: v })));
+      await api('/components/' + encodeURIComponent(name), { method: 'PUT', body: JSON.stringify({ kind: 'crafted', type: info.type, tier: info.tier, launcher: info.launcher, schematicName: s.n, ship, values }) });
+      return 'It’s also in the Ship Builder’s ' + (info.launcher ? info.launcher + ' launcher' : TYPE_LABEL[info.type]) + ' list.';
+    } catch (e) {
+      return 'Couldn’t add it to the Ship Builder: ' + e.message;
     }
   }
 
@@ -566,7 +631,7 @@
       }
       inputs[s.id] = inp;
       if (!inTab(s, state.prof)) {
-        state.prof = s.p.find((p) => data.professions.some((x) => x.id === p)) || (s.p.includes('medic') ? 'doctor' : 'weaponsmith');
+        state.prof = s.p.find((p) => data.professions.some((x) => x.id === p)) || 'weaponsmith';
         renderProfs();
       }
       if (!s.st && !state.showAll) {
@@ -588,6 +653,9 @@
     if (!confirm('Delete “' + name + '”?')) return;
     try {
       await api('/crafted/' + encodeURIComponent(name), { method: 'DELETE' });
+      // and its copy in the Ship Builder's saved components, if it's a crafted ship part
+      const comp = await api('/components/' + encodeURIComponent(name)).then((r) => r.component).catch(() => null);
+      if (comp && comp.kind === 'crafted') await api('/components/' + encodeURIComponent(name), { method: 'DELETE' });
       delete savedCache[name.toLowerCase()];
       if (state.itemName === name) state.itemName = '';
       await loadSavedList();
@@ -625,6 +693,7 @@
       for (const it of items) {
         if (!it || !it.name || !bySchem[it.schematic]) continue;
         await api('/crafted/' + encodeURIComponent(it.name), { method: 'PUT', body: JSON.stringify({ schematic: it.schematic, target: it.target, props: it.props, inputs: it.inputs }) });
+        if (Array.isArray(it.props)) await toShipBuilder(it.name, bySchem[it.schematic], it.props);
         delete savedCache[String(it.name).toLowerCase()];
         n++;
       }
@@ -634,6 +703,40 @@
       renderComponents();
     } catch (e) {
       msg.textContent = 'Import failed: ' + e.message;
+    }
+  }
+
+  // ---------- My schematics ----------
+  let picker = null;
+  async function openMine() {
+    const panel = $('#cr-mine-panel');
+    panel.hidden = false;
+    $('#cr-mine-msg').textContent = '';
+    $('#cr-mine-save').disabled = true;
+    // the list starts on the profession you're looking at
+    picker = window.SchematicPicker.mount($('#cr-mine-root'), {
+      schematics: data.schematics.filter((s) => nfsOn() || !s.nfs),
+      professions: data.professions,
+      excluded: hidden,
+      onChange: () => {
+        $('#cr-mine-save').disabled = false;
+        $('#cr-mine-msg').textContent = 'Unsaved changes';
+      },
+    });
+    const tab = $('#cr-mine-root').querySelector(`.sp-profs [data-prof="${CSS.escape(state.prof)}"]`);
+    if (tab) tab.click();
+  }
+  async function saveMine() {
+    const next = picker.excluded();
+    $('#cr-mine-save').disabled = true;
+    try {
+      await api('/craft-prefs', { method: 'PUT', body: JSON.stringify({ hidden: [...next] }) });
+      hidden = next;
+      $('#cr-mine-msg').textContent = 'Saved.';
+      renderList();
+    } catch (e) {
+      $('#cr-mine-msg').textContent = e.message;
+      $('#cr-mine-save').disabled = false;
     }
   }
 
@@ -654,13 +757,36 @@
       bySchem[s.id] = s;
       (byTarget[s.t] = byTarget[s.t] || []).push(s);
     }
+    // arriving from the Ship Builder (a slot's "New crafted component…", its edit button, or the
+    // Crafting tab): Shipwright, and for a slot only the parts that fit it
+    const qs = new URLSearchParams(location.search);
+    // (the site sends no Referer header, so the Ship Builder's Crafting tab adds ?from=ships)
+    let fromShips = qs.get('from') === 'ships';
+    try {
+      fromShips = fromShips || (!!document.referrer && new URL(document.referrer).origin === location.origin && new URL(document.referrer).pathname.startsWith('/swg/ships'));
+    } catch {
+      /* ignore */
+    }
+    const slotParam = qs.get('slot');
+    if (slotParam && /^[a-z_]+(_\d+)?$/.test(slotParam)) {
+      const type = SLOT_TYPE[slotParam.replace(/_\d+$/, '')];
+      if (type) state.slot = { slot: slotParam, type, launcher: ['missile', 'countermeasure'].includes(qs.get('launcher')) ? qs.get('launcher') : null, only: true };
+    }
+    if (fromShips || state.slot) state.prof = 'shipwright';
     if (!data.professions.some((p) => p.id === state.prof)) state.prof = data.professions[0].id;
     $('#cr-show-all').checked = state.showAll;
     $('#cr-show-fixed').checked = state.showFixed;
+    try {
+      hidden = new Set((await api('/craft-prefs')).hidden || []);
+    } catch {
+      hidden = new Set();
+    }
     renderProfs();
     renderList();
     await loadSavedList();
-    if (state.id && bySchem[state.id]) selectSchematic(state.id);
+    const edit = qs.get('edit');
+    if (edit && saved.some((it) => it.name.toLowerCase() === edit.toLowerCase())) await loadItem(edit);
+    else if (state.id && bySchem[state.id] && (!state.slot || fitsSlot(bySchem[state.id]))) selectSchematic(state.id);
 
     document.addEventListener('input', onInput);
     document.addEventListener('change', onChange);
@@ -676,7 +802,10 @@
       if (name) saveItem(name);
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') $('#cr-panel').hidden = true;
+      if (e.key === 'Escape') {
+        $('#cr-panel').hidden = true;
+        $('#cr-mine-panel').hidden = true;
+      }
     });
     document.addEventListener('swg:nfs', renderList);
   }

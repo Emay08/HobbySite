@@ -228,13 +228,16 @@
         onclick: (e) => openMenu(slot, e.currentTarget),
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(slot, e.currentTarget); } },
       });
-      // corner tools: edit (looted parts and RE projects open on the Loot page), remove
+      // corner tools: edit (looted parts and RE projects open on the Loot page, crafted parts on
+      // the Crafting page), remove
       const tools = el('span', { class: 'swg-slot-tools' });
-      if (c.source === 'loot' || c.source === 're') {
+      if (c.source === 'loot' || c.source === 're' || c.source === 'crafted') {
+        const crafted = c.source === 'crafted';
         const edit = el('a', {
           draggable: 'false',
-          class: 'icon-btn icon-edit', href: '/swg/loot?slot=' + encodeURIComponent(slot) + '&edit=' + encodeURIComponent(c.name),
-          title: 'Edit ' + c.name + ' on the Loot page', 'aria-label': 'Edit ' + c.name,
+          class: 'icon-btn icon-edit',
+          href: (crafted ? '/swg/crafting?slot=' : '/swg/loot?slot=') + encodeURIComponent(slot) + (crafted && launcherKind(slot) ? '&launcher=' + launcherKind(slot) : '') + '&edit=' + encodeURIComponent(c.name),
+          title: 'Edit ' + c.name + ' on the ' + (crafted ? 'Crafting' : 'Loot') + ' page', 'aria-label': 'Edit ' + c.name,
         });
         edit.innerHTML = EDIT_SVG;
         tools.append(edit);
@@ -477,7 +480,7 @@
         list.append(el('li', { class: 'swg-build' + (over ? ' over' : ''), title: over ? 'Would put the ship over its mass limit' : '' },
           el('button', { type: 'button', class: 'swg-build-load', onclick: () => useSaved(sc.name, slot) },
             el('span', { class: 'strong' }, sc.name),
-            el('span', { class: 'muted small' }, (SOURCE_LABEL[sc.kind] || sc.kind) + ' · RE ' + sc.tier + (typeof sc.mass === 'number' ? ' · mass ' + fmt(sc.mass, 0) : '') + ' · ' + new Date(sc.updatedAt).toLocaleDateString()))));
+            el('span', { class: 'muted small' }, (SOURCE_LABEL[sc.kind] || sc.kind) + (sc.kind === 'crafted' ? ' · Mk ' : ' · RE ') + sc.tier + (typeof sc.mass === 'number' ? ' · mass ' + fmt(sc.mass, 0) : '') + ' · ' + new Date(sc.updatedAt).toLocaleDateString()))));
       }
     } catch (err) {
       list.replaceChildren(el('li', { class: 'bad small' }, err.message));
@@ -495,7 +498,9 @@
   }
   /** Saved component → the part the builder shows */
   function partFromSaved(doc) {
-    const code = doc.kind === 're'
+    const code = doc.kind === 'crafted'
+      ? doc.schematicName || ''
+      : doc.kind === 're'
       ? (doc.components || []).length + '-part RE project'
       : (doc.itemIds || []).length === 1 ? doc.itemIds[0] : (doc.itemIds || []).length + ' possible components';
     return { ...doc.ship, name: doc.name, code, source: doc.kind, lootType: doc.type };

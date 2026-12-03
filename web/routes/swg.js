@@ -62,17 +62,57 @@ router.get('/api/loot', (req, res) => {
   res.type('json').send(lootJson());
 });
 
-let craftingPublicCache = null;
-router.get('/api/crafting', (req, res) => {
-  res.set('Cache-Control', 'private, max-age=3600');
-  if (nfsOn(req)) return res.type('json').send(craftingJson());
-  if (!craftingPublicCache) {
+// What a user gets: without NFS-only schematics when NFS content is off for them, and without
+// the schematics an admin excluded for them. A few variants are kept ready.
+const craftingVariants = new Map();
+function craftingFor(user) {
+  const nfs = !user || user.nfs;
+  const excluded = (user && user.craftExcluded) || [];
+  if (nfs && !excluded.length) return craftingJson();
+  const key = (nfs ? 'n|' : 'p|') + require('crypto').createHash('sha1').update(excluded.slice().sort().join('\n')).digest('hex');
+  if (!craftingVariants.has(key)) {
     const d = JSON.parse(craftingJson());
-    d.schematics = d.schematics.filter((s) => !s.nfs);
-    for (const t of Object.values(d.targets)) delete t.nfs;
-    craftingPublicCache = JSON.stringify(d);
+    const out = new Set(excluded);
+    d.schematics = d.schematics.filter((s) => (nfs || !s.nfs) && !out.has(s.id));
+    if (!nfs) for (const t of Object.values(d.targets)) delete t.nfs;
+    if (craftingVariants.size > 30) craftingVariants.clear();
+    craftingVariants.set(key, JSON.stringify(d));
   }
-  res.type('json').send(craftingPublicCache);
+  return craftingVariants.get(key);
+}
+const craftAllowed = (req, id) => schematicTargets().has(id) && !((req.user && req.user.craftExcluded) || []).includes(id);
+
+router.get('/api/crafting', (req, res) => {
+  // revalidated every time (ETag), so an admin's changes show up on the next page load
+  res.set('Cache-Control', 'private, no-cache');
+  res.type('json').send(craftingFor(req.user));
+});
+
+// ---------- your own schematic list (Crafting page → My schematics) ----------
+// One doc per user in swg_prefs: { _id: 'craft' (owner) | 'craft:<user>', hidden: [schematic ids] }
+const craftPrefsId = (req) => (ownerOf(req) ? 'craft:' + ownerOf(req) : 'craft');
+const bigJson = express.json({ limit: '256kb' });
+
+router.get('/api/craft-prefs', async (req, res, next) => {
+  try {
+    const doc = await getDb().collection(PREFS).findOne({ _id: craftPrefsId(req) });
+    res.json({ hidden: (doc && doc.hidden) || [] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/api/craft-prefs', bigJson, async (req, res, next) => {
+  try {
+    const list = (req.body || {}).hidden;
+    if (!Array.isArray(list) || list.length > 5000) return res.status(400).json({ error: 'hidden must be a list of schematic ids' });
+    const known = schematicTargets();
+    const hidden = [...new Set(list.filter((id) => typeof id === 'string' && known.has(id)))];
+    await getDb().collection(PREFS).replaceOne({ _id: craftPrefsId(req) }, { hidden, updatedAt: new Date() }, { upsert: true });
+    res.json({ ok: true, hidden: hidden.length });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get('/api/builds', async (req, res, next) => {
@@ -220,6 +260,8 @@ router.put('/api/components/:name', async (req, res, next) => {
       itemIds: Array.isArray(b.itemIds) ? b.itemIds.filter((x) => typeof x === 'string').slice(0, 200) : [],
       updatedAt: new Date(),
     };
+    // crafted parts (Crafting page) remember which schematic they came from
+    if (b.kind === 'crafted' && typeof b.schematicName === 'string') doc.schematicName = b.schematicName.slice(0, 80);
     // weapon launchers (crafted only) fit only launcher slots of the same kind
     if (b.type === 'weapon' && ['missile', 'countermeasure'].includes(b.launcher)) doc.launcher = b.launcher;
     if (b.kind === 're') {
@@ -293,7 +335,7 @@ router.put('/api/crafted/:name', async (req, res, next) => {
     if (!name) return res.status(400).json({ error: 'Give the item a name' });
     const b = req.body || {};
     const target = schematicTargets().get(b.schematic);
-    if (!target) return res.status(400).json({ error: 'Unknown schematic' });
+    if (!target || !craftAllowed(req, b.schematic)) return res.status(400).json({ error: 'Unknown schematic' });
     const props = cleanProps(b.props);
     if (!props) return res.status(400).json({ error: 'props must be a list of [stat, value, precision, group, hidden]' });
     if (b.inputs != null && (!isObj(b.inputs) || JSON.stringify(b.inputs).length > MAX_INPUTS)) return res.status(400).json({ error: 'inputs must be a small object' });

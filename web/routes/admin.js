@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const users = require('../lib/users');
 
@@ -44,5 +46,53 @@ router.post(
     await users.deleteUser(req.params.name);
   }, (req) => `Deleted ${req.params.name}.`),
 );
+
+// ---------- which crafting schematics a user gets ----------
+
+let schematicList = null;
+/** { professions, schematics: [{ id, n, p, st, nfs }] } from data/swg-crafting.json */
+function craftingSchematics() {
+  if (!schematicList) {
+    const d = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'swg-crafting.json'), 'utf8'));
+    schematicList = { professions: d.professions, schematics: d.schematics.map((s) => ({ id: s.id, n: s.n, p: s.p, st: s.st ? 1 : 0, nfs: s.nfs ? 1 : 0 })) };
+  }
+  return schematicList;
+}
+
+router.get('/users/:name/schematics', async (req, res, next) => {
+  try {
+    const u = await users.findUser(req.params.name);
+    if (!u) return res.status(404).render('error', { title: 'Not found', message: 'No user called ' + req.params.name + '.' });
+    res.render('admin-schematics', { title: 'Schematics · ' + u.username, u, excludedCount: (u.craftExcluded || []).length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/api/schematics', (req, res) => res.json(craftingSchematics()));
+
+router.get('/api/users/:name/schematics', async (req, res, next) => {
+  try {
+    const u = await users.findUser(req.params.name);
+    if (!u) return res.status(404).json({ error: 'No such user' });
+    res.json({ excluded: u.craftExcluded || [], role: u.role, nfs: u.nfs !== false });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/api/users/:name/schematics', express.json({ limit: '256kb' }), async (req, res, next) => {
+  try {
+    const list = (req.body || {}).excluded;
+    if (!Array.isArray(list) || list.length > 5000) return res.status(400).json({ error: 'excluded must be a list of schematic ids' });
+    const known = new Set(craftingSchematics().schematics.map((s) => s.id));
+    const ids = [...new Set(list.filter((id) => typeof id === 'string' && known.has(id)))];
+    await users.setCraftExcluded(req.params.name, ids);
+    res.json({ ok: true, excluded: ids.length });
+  } catch (err) {
+    if (err instanceof users.UserError) return res.status(400).json({ error: err.message });
+    next(err);
+  }
+});
 
 module.exports = { router };

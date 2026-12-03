@@ -6,6 +6,7 @@
   </div>
   <div class="swg-head-actions">
     <span id="cr-item-name" class="muted small" aria-live="polite"></span>
+    <button id="cr-mine" class="btn" type="button" aria-haspopup="dialog" aria-controls="cr-mine-panel">My Schematics</button>
     <button id="cr-saveload" class="btn" type="button" aria-haspopup="dialog" aria-controls="cr-panel">Saved Items</button>
   </div>
 </div>
@@ -14,6 +15,7 @@
 
 <div class="cr-layout">
   <section class="card cr-list-card" aria-label="Schematics">
+    <div id="cr-slotbar" class="cr-slotbar small" hidden></div>
     <input id="cr-search" type="search" placeholder="Search schematics" aria-label="Search schematics" autocomplete="off">
     <label class="cr-check small"><input type="checkbox" id="cr-show-all"> Include schematics whose stats don’t depend on materials</label>
     <p id="cr-count" class="muted small"></p>
@@ -35,6 +37,7 @@
           <button id="cr-save-quick" class="btn primary" type="button">Save Item</button>
         </div>
         <p id="cr-notes" class="small cr-notes" hidden></p>
+        <p id="cr-ship" class="small cr-ship" hidden></p>
       </section>
 
       <section class="card">
@@ -117,6 +120,20 @@
   </div>
 </div>
 
+<div id="cr-mine-panel" class="swg-panel card cr-mine-panel" role="dialog" aria-label="My schematics" hidden>
+  <div class="swg-panel-head">
+    <h2>My schematics</h2>
+    <div class="cr-mine-actions">
+      <span id="cr-mine-msg" class="small muted" aria-live="polite"></span>
+      <button id="cr-mine-save" class="btn primary" type="button" disabled>Save</button>
+      <button type="button" class="link" data-close-mine aria-label="Close">✕</button>
+    </div>
+  </div>
+  <p class="muted small">Untick what you don’t want in the schematic lists. Only changes what you see; nothing is deleted.</p>
+  <div id="cr-mine-root"></div>
+</div>
+
+<script src="/static/schematic-picker.js?v=<%= assetV %>" defer></script>
 <script src="/static/swg-craft-calc.js?v=<%= assetV %>" defer></script>
 <script src="/static/swg-craft.js?v=<%= assetV %>" defer></script>
 <%- include('../partials/foot') %>

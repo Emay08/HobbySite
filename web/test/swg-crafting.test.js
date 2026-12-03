@@ -142,3 +142,34 @@ test('real data: an energy layer gives its segment energy effectiveness', () => 
   assert.strictEqual(row('energy').kind, 'special');
   assert.strictEqual(row('stun').kind, 'vulnerable');
 });
+
+test('crafted ship parts become Ship Builder parts', () => {
+  const file = path.join(__dirname, '..', 'data', 'swg-crafting.json');
+  if (!fs.existsSync(file)) return;
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const S = (id) => d.schematics.find((s) => s.id === id);
+  const info = (id) => C.shipPartInfo(S(id), d.targets[S(id).t]);
+  assert.deepStrictEqual(info('space/engine/eng_mk3'), { type: 'engine', launcher: null, tier: 3 });
+  assert.deepStrictEqual(info('space/weapon/wpn_heavy_blaster'), { type: 'weapon', launcher: null, tier: 3 });
+  assert.deepStrictEqual(info('space/weapon/missile/wpn_launcher_proton_mk2'), { type: 'weapon', launcher: 'missile', tier: 2 });
+  assert.strictEqual(info('space/weapon/missile/countermeasure_chaff_launcher').launcher, 'countermeasure');
+  assert.strictEqual(info('space/shields/exp_deflector_shields').tier, 5);
+  // things you put into parts aren't parts
+  assert.strictEqual(info('space/armor/armor_reinforcement_panel_mk1'), null);
+  assert.strictEqual(info('space/engine/engine_overdriver_mk1'), null);
+  assert.strictEqual(info('space/weapon/missile/wpn_proton_missile_mk1'), null);
+
+  const eng = S('space/engine/eng_mk3');
+  const r = C.craft(eng, d.targets[eng.t], { uniform: 900, experiment: 'max' });
+  const f = C.shipFields(info('space/engine/eng_mk3'), r.attrs);
+  const v = (n) => r.attrs.find((a) => a.name === n).value;
+  assert.ok(Math.abs(f.speed - v('ship_component_engine_speed_maximum')) < 1e-3);
+  assert.ok(Math.abs(f.acceleration - f.speed * 0.8) < 1e-2);
+  assert.strictEqual(f.pitchRate, f.pitch);
+  const gun = S('space/weapon/wpn_heavy_blaster');
+  const g = C.craft(gun, d.targets[gun.t], { uniform: 900, experiment: 'max' });
+  const gf = C.shipFields(info('space/weapon/wpn_heavy_blaster'), g.attrs);
+  assert.ok(gf.rate > 0 && gf.rate < 5); // refire stored × 1000
+  assert.ok(gf.shieldEfficiency > 0 && gf.shieldEfficiency <= 1);
+  assert.ok(gf.minDamage > 0 && gf.maxDamage >= gf.minDamage);
+});

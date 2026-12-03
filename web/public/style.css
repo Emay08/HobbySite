@@ -753,6 +753,9 @@ form.inline { display: inline; }
 .cr-work { min-width: 0; }
 .cr-title-row { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
 .cr-title-row h2 { margin: 0; }
+.cr-slotbar { background: rgba(232,176,75,.08); border: 1px solid rgba(232,176,75,.35); border-radius: 8px; padding: .45rem .6rem; margin-bottom: .6rem; line-height: 1.45; }
+.cr-ship { margin: .6rem 0 0; color: var(--muted); }
+.cr-ship .cr-use { margin-left: .5rem; padding: .25rem .7rem; font-size: .85rem; }
 .cr-notes { background: rgba(232,176,75,.08); border: 1px solid rgba(232,176,75,.35); border-radius: 8px; padding: .45rem .75rem; margin: .7rem 0 0; }
 .cr-section-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
 .cr-section-head h3, .cr-work h3 { margin: 0; font-size: 1rem; }
@@ -824,3 +827,18 @@ form.inline { display: inline; }
 .adm-add > fieldset { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
 .adm-add > fieldset legend { margin-bottom: .3rem; }
 .adm-add > button { flex: 0 0 auto; }
+
+/* ---- schematic include / exclude lists (admin + My schematics) */
+.sp-profs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .7rem; }
+.sp-profs .cr-prof { padding: .25rem .7rem; font-size: .82rem; }
+.sp-bar { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin-bottom: .6rem; }
+.sp-bar .sp-q { flex: 1 1 220px; padding: .4rem .6rem; }
+.sp-bar select { width: auto; padding: .35rem .5rem; }
+.sp-list { max-height: 60vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: .3rem .5rem; columns: 2 280px; column-gap: 1.5rem; }
+.sp-group { break-inside: avoid-column; margin-bottom: .4rem; }
+.sp-group .cr-group-head { position: static; background: none; padding-left: 0; }
+.sp-row { display: flex; align-items: center; gap: .45rem; margin: 0; padding: .12rem 0; font-size: .87rem; color: var(--text); cursor: pointer; break-inside: avoid; }
+.sp-row input { margin: 0; }
+.cr-mine-panel { width: min(900px, calc(100vw - 2rem)); }
+.cr-mine-actions { display: flex; align-items: center; gap: .7rem; }
+.adm-schem-link { display: block; margin-top: .45rem; }

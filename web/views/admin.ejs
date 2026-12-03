@@ -46,6 +46,7 @@
           </td>
           <td class="adm-actions">
             <form id="<%= formId %>" method="post" action="/admin/users/<%= encodeURIComponent(u.username) %>"><button class="btn primary" type="submit">Save</button></form>
+            <a class="small adm-schem-link" href="/admin/users/<%= encodeURIComponent(u.username) %>/schematics">Crafting schematics<%= (u.craftExcluded || []).length ? ' (' + u.craftExcluded.length + ' excluded)' : '' %></a>
             <details class="adm-more">
               <summary class="link small">More</summary>
               <form method="post" action="/admin/users/<%= encodeURIComponent(u.username) %>/password" class="adm-inline">

@@ -445,6 +445,21 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.match(await (await as('/swg/ships')).text(), /Include NFS content/);
     assert.strictEqual((await as('/mtgo')).status, 200);
 
+    // schematics: the admin excludes one for them; they hide another for themselves
+    const layer = 'armor/component/armor_layer_energy';
+    const ex = await req('/admin/api/users/friend/schematics', { method: 'PUT', headers: json, body: JSON.stringify({ excluded: [layer, 'not-a-schematic'] }) });
+    assert.deepStrictEqual(await ex.json(), { ok: true, excluded: 1 });
+    const theirs = await (await as('/swg/api/crafting', { headers: json })).json();
+    assert.ok(!theirs.schematics.some((s) => s.id === layer));
+    assert.ok(theirs.professions.some((p) => p.id === 'artisan') && theirs.professions.some((p) => p.id === 'medic'));
+    const blocked = await as('/swg/api/crafted/x', { method: 'PUT', headers: json, body: JSON.stringify({ schematic: layer, props: [] }) });
+    assert.strictEqual(blocked.status, 400);
+    assert.ok((await (await req('/swg/api/crafting', { headers: json })).json()).schematics.some((s) => s.id === layer)); // not for the owner
+    const hide = theirs.schematics.slice(0, 1200).map((s) => s.id); // bigger than the usual 20 kB body limit
+    assert.strictEqual((await as('/swg/api/craft-prefs', { method: 'PUT', headers: json, body: JSON.stringify({ hidden: hide }) })).status, 200);
+    assert.strictEqual((await (await as('/swg/api/craft-prefs', { headers: json })).json()).hidden.length, 1200);
+    assert.deepStrictEqual((await (await req('/swg/api/craft-prefs', { headers: json })).json()).hidden, []); // the owner's list is separate
+
     // deleting the user signs them out
     assert.strictEqual((await form('/admin/users/friend/delete', {})).status, 302);
     assert.strictEqual((await as('/home')).status, 302);

@@ -407,5 +407,77 @@
     return a.length === b.length && a.slice(0, -1).join('/') === b.slice(0, -1).join('/') && b[b.length - 1].startsWith(a[a.length - 1] + '_');
   }
 
-  return { STATS, STAT_ORDER, ASSEMBLY, EXPERIMENT, DAMAGE, LINEAR, PERCENTAGE, BITSET, OVERRIDE, LIMITED, craft, averages, relevantStats, componentProps, armorSummary, attrLabel, groupLabel, slotLabel, resourceLabel, fmt, fits };
+
+  // ---------- ship components → Ship Builder parts ----------
+  // ShipComponent / ShipWeaponComponent / ShipEngineComponent … updateCraftingValues: which crafting
+  // value becomes which field of the part, and its unit (effectiveness and refire are stored × 1000).
+  const SHIP_DIRS = { reactor: 'reactor', engine: 'engine', shields: 'shield_generator', armor: 'armor', capacitor: 'weapon_capacitor', booster: 'booster', droid_interface: 'droid_interface', weapon: 'weapon' };
+  const SHIP_FIELDS = {
+    ship_component_mass: ['mass'], mass: ['mass'],
+    ship_component_hitpoints: ['hitpoints'], hitpointsmax: ['hitpoints'],
+    ship_component_armor: ['armor'], armorhpmax: ['armor'],
+    ship_component_energy_required: ['energyMaintenance'], energy_maintenance: ['energyMaintenance'],
+    ship_component_reactor_generation_rate: ['energyGeneration'],
+    ship_component_engine_speed_maximum: ['speed'],
+    ship_component_engine_pitch_rate_maximum: ['pitchRate', 'pitch'],
+    ship_component_engine_yaw_rate_maximum: ['yawRate', 'yaw'],
+    ship_component_engine_roll_rate_maximum: ['rollRate', 'roll'],
+    ship_component_shield_hitpoints_front: ['front'],
+    ship_component_shield_hitpoints_back: ['back'],
+    ship_component_shield_recharge_rate: ['regen'],
+    ship_component_capacitor_energy: ['energy'],
+    ship_component_capacitor_energy_recharge_rate: ['rechargeRate'],
+    ship_component_booster_energy: ['energy'],
+    ship_component_booster_energy_recharge_rate: ['rechargeRate'],
+    ship_component_booster_energy_consumption_rate: ['energyUsage'],
+    ship_component_booster_acceleration: ['acceleration'],
+    ship_component_booster_speed_maximum: ['speed'],
+    ship_component_droidinterface_speed: ['droidSpeed'],
+    damage_min: ['minDamage'], damage_max: ['maxDamage'],
+    effective_shields: ['shieldEfficiency', 0.001], effective_armor: ['armorEfficiency', 0.001],
+    energy_per_shot: ['drain'], refire_rate: ['rate', 0.001],
+  };
+  // weapons, shields and armor plating are named by size instead of Mk
+  const SIZE_TIER = [[/(^|_)light_/, 1], [/(^|_)medium_/, 2], [/(^|_)heavy_/, 3], [/(^|_)adv(anced)?_/, 4], [/(^|_)exp(erimental)?_/, 5]];
+
+  /**
+   * Is this schematic a part that goes into a Ship Builder slot? Only finished components
+   * (they have hitpoints and mass); upgrade kits, missile packs and the like aren't.
+   * → { type, launcher: 'missile' | 'countermeasure' | null, tier } or null
+   */
+  function shipPartInfo(schematic, target) {
+    const m = /^tangible\/ship\/crafted\/([a-z_]+)\//.exec(schematic.t);
+    if (!m || !SHIP_DIRS[m[1]]) return null;
+    const names = new Set(target.a.map((a) => a[0]));
+    const has = (...xs) => xs.some((x) => names.has(x));
+    // finished parts have hitpoints, mass and an energy efficiency; reinforcement panels, mass
+    // reduction kits, overdrivers, missile packs … (things you put into a part) don't
+    if (!has('ship_component_hitpoints', 'hitpointsmax') || !has('ship_component_mass', 'mass') || !has('energy_efficiency')) return null;
+    const base = schematic.t.split('/').pop();
+    const type = SHIP_DIRS[m[1]];
+    const launcher = type === 'weapon' && /launcher/.test(base) ? (/countermeasure/.test(base) ? 'countermeasure' : 'missile') : null;
+    const mk = /mk(\d+)/.exec(base);
+    const size = SIZE_TIER.find(([re]) => re.test(base));
+    const tier = mk ? Number(mk[1]) : size ? size[1] : 2;
+    return { type, launcher, tier: Math.max(1, Math.min(10, tier)) };
+  }
+
+  /** The finished item's crafting values → the part fields the Ship Builder uses. */
+  function shipFields(info, attrs) {
+    const out = {};
+    for (const a of attrs) {
+      const f = SHIP_FIELDS[a.name];
+      if (!f || !Number.isFinite(a.value)) continue;
+      const scale = typeof f[f.length - 1] === 'number' ? f[f.length - 1] : 1;
+      for (const k of f) if (typeof k === 'string') out[k] = Math.round(a.value * scale * 1e4) / 1e4;
+    }
+    if (info && info.type === 'engine' && out.speed != null) {
+      // ShipEngineComponent: acceleration = 0.8 × top speed, deceleration = 0.6 × top speed
+      out.acceleration = Math.round(out.speed * 0.8 * 1e3) / 1e3;
+      out.deceleration = Math.round(out.speed * 0.6 * 1e3) / 1e3;
+    }
+    return out;
+  }
+
+  return { shipPartInfo, shipFields, STATS, STAT_ORDER, ASSEMBLY, EXPERIMENT, DAMAGE, LINEAR, PERCENTAGE, BITSET, OVERRIDE, LIMITED, craft, averages, relevantStats, componentProps, armorSummary, attrLabel, groupLabel, slotLabel, resourceLabel, fmt, fits };
 });

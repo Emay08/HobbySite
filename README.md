@@ -54,7 +54,7 @@ hobbymini (home PC) – "Vault home runner" scheduled task (functions/scripts/ho
 | `sheet_trades`  | web                  | Entries from the spreadsheet import (as typed, resolved card name, duplicate/date-range info) |
 | `import_staging`| web                  | A spreadsheet import waiting for review |
 | `sessions`      | web                  | Login sessions |
-| `users`         | web                  | Accounts other than the owner: password hash, role, NFS on/off, shared sub-sites (Admin page) |
+| `users`         | web                  | Accounts other than the owner: password hash, role, NFS on/off, shared sub-sites, excluded crafting schematics (Admin page) |
 | `showorder`     | web                  | One doc (`_id: 'project'`): Dance Recital Scheduler lists, rules, saved schedules and their locks |
 | `swg_builds`    | web                  | SWG Ship Builder saved builds: ship, overloads, components |
 | `swg_prefs`     | web                  | SWG Ship Builder tile order per ship type |
@@ -471,7 +471,7 @@ Tests: `web/test/swg.test.js` (LUA parsing, name list, stat math, mass), `web/te
 
 ## SWG Crafting simulator (`/swg/crafting`)
 
-Simulates crafting on the NFS server: pick a profession tab (Artisan schematics show on every tab except Doctor and Combat Medic, which show Medic's), pick a schematic, enter resources and components, and read the stats after assembly, after the experimentation you choose, and at the experimentation cap. All math runs in the browser (`web/public/swg-craft-calc.js`, comments at the top explain it).
+Simulates crafting on the NFS server: pick a profession tab (Artisan and Medic have tabs of their own), pick a schematic, enter resources and components, and read the stats after assembly, after the experimentation you choose, and at the experimentation cap. All math runs in the browser (`web/public/swg-craft-calc.js`, comments at the top explain it).
 
 **Data** — `web/data/swg-crafting.json`, built from the server scripts:
 
@@ -489,6 +489,12 @@ It reads `managers/crafting/schematics.lua` (the schematics the server actually 
 - experimentation: each point adds +8 / 7 / 5.5 / 1.5 / 1 / 0 / −4 / −7 / −8 % (Amazing … Critical failure) to every stat in its row, up to the cap.
 
 **Inputs**: one averaged value for every relevant stat, or each resource's stats per slot. Component slots take a saved item, a simulated component (crafted here at a value you give it), or stats entered by hand.
+
+**Ship Builder**: opening Crafting from the Ship Builder (its Crafting tab, a slot's *New crafted component…*, or the edit button on a crafted part) starts on Shipwright; from a slot, the list shows only the parts that fit it (*Show every schematic* lifts that). Saving a finished ship part — reactor, engine, shield, armor plating, capacitor, booster, droid interface, gun or launcher; not upgrade kits or missile packs — also saves it to the Ship Builder's components as *Crafted* (Mk from the schematic), with its crafting values turned into part stats the way the server does (`shipFields` in `swg-craft-calc.js`: effectiveness and refire ÷ 1000, engine acceleration / deceleration 0.8 / 0.6 × top speed). It then shows in every matching slot's menu, and *Put … in <slot>* drops it straight in. Deleting the crafted item removes that copy too; a looted part or RE project with the same name is never overwritten.
+
+**Which schematics show up**: two include / exclude lists, each a checkbox per schematic with profession tabs, search and *Include / Exclude all shown*:
+- **Admin › user › Crafting schematics** — what that user may see. Excluded schematics aren't sent to them at all and can't be saved as crafted items (`craftExcluded` on their `users` doc). Admins and the owner see everything.
+- **My Schematics** on the Crafting page — what you want in your own lists, within what you're allowed (`swg_prefs`, `craft` / `craft:<user>`). Hidden ones just drop out of the list; the count says how many.
 
 **Saved items** (Mongo `swg_crafted`, one doc per name): the stats the item carries into other schematics plus the inputs, so loading one puts the whole setup back. Saved items show up in matching component slots of other schematics (matched by template name; "Other saved items" lists the rest). Export / import as JSON from the Saved Items panel.
 
