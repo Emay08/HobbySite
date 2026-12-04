@@ -95,13 +95,11 @@ test('Treasure Chest watcher end to end', { skip: !URI && 'TEST_MONGODB_URI not 
     assert.match(msg, /<b>Force of Will<\/b> — own 5 · 18\.40 tix \(ALL\), 12\.10 tix \(EMA\)/);
     assert.match(msg, /<b>Lightning Bolt<\/b> — 0\.90 tix · on long-term watch list/);
     assert.match(msg, /<b>Võx, Child of the Collective<\/b> — own 1/);
-    assert.match(msg, /Added to your short-term watch list: 3/);
+    // Only owned cards worth more than 0.20 tix go on the short list: not Lightning Bolt
+    // (watched, not owned) or Võx (0.20 tix)
+    assert.match(msg, /Added to your short-term watch list: 1/);
     const short = await db.collection('watchlist').find({ list: 'short' }).sort({ name: 1 }).toArray();
-    assert.deepStrictEqual(short.map((s) => [s.name, s.mtgoId, s.note]), [
-      ['Force of Will', '1001', 'Auto-added: Treasure Chest December 9'],
-      ['Lightning Bolt', '5001', 'Auto-added: Treasure Chest December 9'],
-      ['Võx, Child of the Collective', '4001', 'Auto-added: Treasure Chest December 9'],
-    ]);
+    assert.deepStrictEqual(short.map((s) => [s.name, s.mtgoId, s.note]), [['Force of Will', '1001', 'Auto-added: Treasure Chest December 9']]);
     state = await db.collection('monitor_state').findOne({ _id: 'treasure-chest' });
     assert.strictEqual(state.lastStatus, 'ok');
 

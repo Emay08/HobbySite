@@ -6,7 +6,7 @@ Two deployables that share one MongoDB database:
 mtgo-manager/
 ├── web/         Express website (Azure App Service)
 │                login → landing page → MTGO manager (highlights, collection browser, CSV upload)
-│                                     → Dance Recital Scheduler (recital running-order planner)
+│                                     → Show Order (dance recital running-order planner)
 └── functions/   Azure Functions app (timer triggers)
                  watchers      – one 30-second tick; each page is checked every tick near its
                                  expected update, lazily otherwise:                               → Telegram
@@ -54,11 +54,7 @@ hobbymini (home PC) – "Vault home runner" scheduled task (functions/scripts/ho
 | `sheet_trades`  | web                  | Entries from the spreadsheet import (as typed, resolved card name, duplicate/date-range info) |
 | `import_staging`| web                  | A spreadsheet import waiting for review |
 | `sessions`      | web                  | Login sessions |
-| `users`         | web                  | Accounts other than the owner: password hash, role, NFS on/off, shared sub-sites, excluded crafting schematics (Admin page) |
-| `showorder`     | web                  | One doc (`_id: 'project'`): Dance Recital Scheduler lists, rules, saved schedules and their locks |
-| `swg_builds`    | web                  | SWG Ship Builder saved builds: ship, overloads, components |
-| `swg_prefs`     | web                  | SWG Ship Builder tile order per ship type |
-| `swg_components`| web                  | SWG saved components: looted parts and RE projects (`kind`), their stat values and ship-builder fields |
+| `showorder`     | web                  | One doc (`_id: 'project'`): Show Order lists, rules, saved schedules and their locks |
 
 Prices come from GoatBots' public daily price file, keyed by MTGO catalog ID — the same number as the `ID #` column in the MTGO CSV export — so cards match exactly, including foils and different printings.
 
@@ -81,15 +77,7 @@ npm run hash-password          # paste the output into ADMIN_PASSWORD_HASH (in s
 npm run dev                    # http://localhost:3000
 ```
 
-There is no sign-up page. The owner account (you) is the username and bcrypt hash in environment variables; it is always an admin and can't be locked out. Login attempts are rate-limited (10 per 15 min), sessions last 14 days, cookies are `httpOnly` + `SameSite=Strict` (+ `Secure` in production), and pages send `noindex`.
-
-### Users and sharing — **Admin** (gavel icon, top right)
-Other people get accounts from the admin page (`/admin`, admins only): username + a starting password you give them, and per user:
-- **Role** — *User*, or *Admin* (sees every sub-site and NFS content, and can open the admin page);
-- **NFS content** — when off, the SWG pages have no "Include NFS content" switch at all, NFS-only ships and schematics aren't sent to their browser, and loot is shown without NFS items;
-- **Shared sub-sites** — MTGO, the recital scheduler and/or the SWG tools. Only shared ones appear on their home page; the rest answer "not shared with you".
-
-Changes apply on their next click (the user record is read on every request); deleting a user signs them out. Users are in the `users` collection (`lib/users.js`); the owner isn't stored there. SWG builds, saved components, crafted items and tile layouts belong to whoever saved them (`owner` field; yours keep their old ids). MTGO and the recital scheduler are single-owner: anyone you share them with sees and can edit your data.
+There is no sign-up page and no users table: the one allowed username and its bcrypt hash live in environment variables. Login attempts are rate-limited (10 per 15 min), sessions last 14 days, cookies are `httpOnly` + `SameSite=Strict` (+ `Secure` in production), and pages send `noindex`.
 
 ### Updating your collection
 MTGO client → **Collection** → select all cards in your full collection → right-click → **Export** → **CSV**. Drag the file onto **MTGO → Update**. Each upload replaces the stored collection and shows what was added/removed. Headers are matched loosely, so exports from other tools that have *name* + *quantity* columns also work (cards without an MTGO ID won't get prices, though).
@@ -140,7 +128,7 @@ Each has its own page in the MTGO menu. Cards are picked in two steps: type a na
 
 | Page | What it shows |
 |------|---------------|
-| **Short watch** | price, 1-day and 7-day change, change since added, 30-day chart. Rows are highlighted when a card moved more than its alert % today (default 15 %). Cards found by the Treasure Chest and reprint watchers are added here automatically (tagged *auto*). |
+| **Short watch** | price, 1-day and 7-day change, change since added, 30-day chart. Rows are highlighted when a card moved more than its alert % today (default 15 %). Cards found by the Treasure Chest, reprint and reward pack watchers are added here automatically (tagged *auto*), but only cards you own whose most valuable copy is worth more than 0.20 tix (`AUTO_WATCH_MIN_TIX`); the Telegram message and highlight still list every match. |
 | **Long watch** | price, 30- and 90-day change, change since added, 6-month chart, notes |
 | **Targets** | three groups: *reached*, *getting close* (within the card's "close" %, default 10 %), *waiting*. Buy targets (≤) or sell targets (≥) |
 | **Swaps** | the version you own next to the one you want, the price gap, total saving across your copies; *Swap now* when the wanted version is cheaper by at least your minimum saving |
@@ -378,6 +366,7 @@ Logs: App Service → *Log stream*; Function App → *Monitor* / *Log stream*.
 | `NOTIFY_PRICE_TARGETS`, `NOTIFY_SWAPS`, `NOTIFY_SHORT_WATCH`, `NOTIFY_COLLECTION_MOVERS` | set to `true` to also get Telegram messages for these (all off by default) |
 | `PRICE_ALERT_MIN_PCT` / `PRICE_ALERT_MIN_TIX` | thresholds for the collection-movers message, if turned on (default 25 % and 2 tix) |
 | `WATCH_ALERT_PCT` | default daily-move alert for the short-term watch list (default 15) |
+| `AUTO_WATCH_MIN_TIX` | watchers only add a card to the short-term list if your most valuable copy is worth more than this (default 0.20) |
 | `GOATBOTS_PRICES_URL` / `GOATBOTS_CARDS_URL` | override if GoatBots moves the files (defaults: `https://www.goatbots.com/download/prices/price-history.zip` and `…/prices/card-definitions.zip`, with the older `/download/…` paths as fallback) |
 
 ## Tests
@@ -395,7 +384,7 @@ cd web && npm test          # + login, upload, card search, watch lists, targets
 cd functions && npm test    # + daily job, Treasure Chest scenarios (stale / wrong / late CHANGELIST), reprint watcher
 ```
 
-## Dance Recital Scheduler — recital running-order planner (`/showorder`)
+## Show Order — recital running-order planner (`/showorder`)
 
 Plans the running order of a multi-night dance recital. Everything is solved in the browser (`web/public/showorder-solver.js`); the server only renders the page and saves the project.
 
@@ -407,98 +396,21 @@ Plans the running order of a multi-night dance recital. Everything is solved in 
 | Class lists | `class`, `dancer` — one row per dancer per class (or `class` + `dancers` separated by `;`) |
 | Dances | `dance`, `class` (several separated by `;`), `hair` (`up` / `down` / blank = either), optional `minutes` (default 3), `night`, `act`, `position` (`first`, `last` or a number) |
 
-A dance's dancers are everyone in its class(es). **Generate** makes a simulated studio (≈200 dancers, ≈40 classes, siblings, Company opening each night; younger dancers mostly take 1–3 classes, older ones are likelier to take several; the company classes are for ages 12–14 and 15–18) from a seed, and the lists can be downloaded as CSV templates.
+A dance's dancers are everyone in its class(es). **Generate** makes a simulated studio (≈200 dancers, ≈40 classes, siblings, Company opening each night) from a seed, and the lists can be downloaded as CSV templates.
 
 **Firm rules** (each break costs 1000 points, so a schedule shows ✓ only when none are broken):
 - at least *N* dances between two of a dancer's dances (default 2; the intermission counts as enough time unless unticked);
-- hair: at most one hair change per dancer per night (up → down or down → up), with one more dance between those two numbers than the costume-change minimum (an intermission between them is enough when it counts for costume changes; optionally a change at intermission doesn't count as the night's one change);
+- hair: once a dancer has been in a hair-down dance, no hair-up dance for her later that night (optionally reset at intermission);
 - dancers under the age limit (default 7) only before intermission;
 - fixed `night` / `act` / `position` from the dances file, and locked dances.
 
-**Preferences** (weights editable on the page): dancers with ≤ 2 dances on one night, families with ≤ 4 dances on one night, roomier costume changes than the minimum, nights the same length (3 points per minute between the longest and shortest night), acts the same length.
+**Preferences** (weights editable on the page): dancers with ≤ 2 dances on one night, families with ≤ 4 dances on one night, younger → older through each night (years away from a perfectly sorted night), roomier costume changes than the minimum, nights and acts the same length.
 
 **Search**: simulated annealing (swaps, moves between nights/acts, short reversals, intermission shifts) run several times from different random starts; the best different schedules are kept and ranked. About half a second per run at *Normal* effort for a 47-dance show.
 
 **Working with the results**: tabs per schedule with a scorecard; click a dance to see its dancers and where else each dances (shared dances highlighted); find a dancer or family; drag dances (also across the intermission or to the other night) and the page re-checks instantly; 🔒 a dance to keep it in its slot, then **Re-solve around locked** (the schedule before the re-solve is kept as a tab). Locks belong to that schedule. Exports: running order CSV, per-dancer list CSV (nights, slots, closest change), and a print layout. **Save** stores everything in MongoDB.
 
 Tests: `web/test/showorder.test.js` (rules, solver, locks, sample data).
-
-## SWG Ship Builder (`/swg/ships`)
-
-Star Wars Galaxies starship loadouts. Tabs: **Ship Builder** · **Loot** · **Crafting** (placeholder for now).
-
-- **Ships** come from `web/data/swg-ships.json`, built from the NFS server scripts (`MMOCoreORB/bin/scripts/object/ship/player/player_*.lua`) and named / sorted into factions by `web/data/swg-ship-names.txt` ("Neutral" = Freelancer). Ships not in the name list are left out. Rebuild after changing either:
-  ```bash
-  cd web
-  node scripts/swg-import-ships.js "C:\Users\ericd\OneDrive\Documents\SWG\NFS source\swgnfs-nfs_unstable\swgnfs-nfs_unstable\MMOCoreORB\bin\scripts\object\ship\player"
-  ```
-  It prints any named ship without a LUA file and any LUA file left out. Corrections to the server templates are applied on every import (`SHIP_FIXES` in `web/lib/swgShips.js`): gaps in the weapon slot numbers are ordnance slots the templates leave unfilled (TIE Aggressor `weapon_2`, Scyk `weapon_1`, Kimogila `weapon_3`), so they start empty and take only missile launchers; the X-wing template skips `weapon_2`, so it gets a third stock Incom blaster there; the Dunelizard gets a second stock disruptor (`weapon_1`), an empty ordnance slot (`weapon_2`) and its countermeasures move to `weapon_3`; the Ixiyen (all styles) gets an empty ordnance slot in `weapon_2` and stock countermeasures in `weapon_3`, and the Rihkxyrk gets an empty ordnance slot in `weapon_3` (Style 1 only; Styles 2–4 have a launcher there) and stock countermeasures in `weapon_4` — both as their NPC versions in `object/ship/blacksun_*` carry them. Builds saved earlier get any new slots when loaded. **Turrets** (`TURRETS`, from the client's turret table mirrored in `bin/scripts/managers/space/ship_turret.lua`, where the weapon index is the slot number) are labelled *Weapon N · Turret*: YT-1300 and YKL-37R weapons 1–2, VT-49 Decimator weapons 1–2, Y-wing, M22-T Krayt and TIE Aggressor weapon 2.
-- **Faction toggle** filters the ship dropdown; clicking the active faction again shows all ships.
-- **Components**: every slot in the ship's LUA file, pre-filled with the stock part listed there and marked with the blue frog (character builder terminal default, not a real part). Stock parts have no mass, so the mass bar stays empty until real components exist; over the chassis mass it turns red and shows by how much.
-- **Overloads** (reactor / engine / capacitor / weapon, levels 1–4, from `overload.txt`): engine and weapon energy values are divisors (0.1 = 10× the energy use). Capacitor overload multiplies the capacitor's capacity and recharge rate. Click a category's name to turn it on or off, or click a level (clicking the level that's already on turns it off).
-- **Summary formulas** (first pass, all in `web/public/swg-calc.js` → `shipStats`): speed = engine speed × chassis `maxSpeed` × engine overload; boost speed adds the booster's speed; DPS = guns only (no missiles or countermeasures), average of min/max damage ÷ refire time × weapon overload; gun drain = drain per shot ÷ refire × weapon energy use; sustained fire = capacitor energy ÷ (gun drain − recharge). Values changed by overloads are shown in gold; hover for the value without overloads.
-- **Save / Load** keeps named builds in MongoDB `swg_builds` (`_id` = lower-case name).
-- **Swapping components**: each tile has a trash can (empties the slot) and, for looted parts and RE projects, a pencil that opens it on the Loot page to edit — *Use … in Ship* then saves over it and puts it back in that slot. Click the tile itself for a menu: *New looted component* (opens Loot for that slot), *New crafted component* (Crafting, later), *Put the default part back*, or load a saved component that fits the slot (newest first; names in red would put the ship over its mass limit). The build in progress is kept in the browser tab (sessionStorage) while you visit the Loot page. **Reactor load** = the components' reactor drain (the engine's and weapons' × their overloads' energy use) / reactor generation. **DPS vs shields / vs armor** = for each gun, average damage ÷ refire time × the weapon overload's damage × its effectiveness vs shields (or armor), added up — the same as total DPS × the DPS-weighted average effectiveness. Launcher slots are named for what they hold: *Countermeasure Launcher* and *Ordnance*. Hitpoints and armor are listed last on every component.
-- **Drag and drop**: drag a tile onto the middle of a slot that takes the same kind of part (gun ↔ gun, ordnance ↔ ordnance, shield ↔ shield…) to swap the two parts; matching slots get a dashed outline while you drag. Drop on a tile's left or right edge (or anywhere on a tile that can't take the part) to move the tile there instead. Tile order is kept per ship type in MongoDB `swg_prefs` (`_id: 'layout'`), so it follows you between computers; *Reset tile order* puts it back.
-
-### NFS content
-
-The **Include NFS content** switch in the SWG tabs bar (remembered in the browser) hides what exists only on NFS, not in public SWGEmu. `web/data/swg-public.json` lists the player ships, looted components and NPC ships in public Core3; the two import scripts flag anything not on it. Today that is only NPC ships (93 of the 1,647 that drop ship components, marked *NFS* in the Loot page's list): the player ship templates and every looted component are the same in both. To refresh the list from a newer Core3:
-```bash
-cd web
-node scripts/swg-public-list.js "<Core3>/MMOCoreORB/bin/scripts"
-# then rerun swg-import-ships.js and swg-import-loot.js
-```
-
-### Loot (`/swg/loot`)
-
-Looted ship components, which NPC ships drop them and how likely a good roll is.
-
-- **Data**: `web/data/swg-loot.json`, built from the server scripts (`loot/items/ship/components/<type>/*.lua`, every group under `loot/groups`, `ship_mobile/ships/*.lua`). Rebuild:
-  ```bash
-  cd web
-  node scripts/swg-import-loot.js "C:\Users\ericd\OneDrive\Documents\SWG\NFS source\swgnfs-nfs_unstable\swgnfs-nfs_unstable\MMOCoreORB\bin\scripts"
-  ```
-  The copy in the repo was built from your NFS ship files plus SWGEmu Core3's loot items and groups, which match yours (same file sizes, contents spot-checked). The NFS ship folder holds 2,000+ files, too many to copy here one by one, so NFS-only ships listed after `vortex_…` may be missing: run the script once to pick up everything.
-- **Pick** a component type (pre-set when you come from a ship slot) and an RE level (1–10, the item's `reverseengineeringlevel`). The left list holds every looted component of that type and level; tick some to narrow down (none ticked = all). The right list holds the NPC ships that can drop any of them, best odds first; click one to use it for the odds (otherwise the top one is used).
-- **Drop odds per kill** = `lootChance` × the chance the ship's loot table picks a group holding the component × the component's chance in that group (weights are out of 10,000,000, as the server rolls them — the faction tables' weights add up to 10,000,000, not 1,000,000) × the chance the stat rolls that well. Ships with `lootRolls = 0` drop nothing and are left out; with more rolls the chance is per kill (1 − (1 − p)^rolls).
-- **Stat rolls**: every ship component stat except RE level is rolled `NORMAL` (`LootAttributeType`), using `LootValues::getNormalValue`: the position in the range is normal with mean 50 % and σ = 1 / (4 × 2.82333) ≈ 8.9 %, so most rolls land between 35 % and 65 %: 70 % or better is about 1 in 84, 80 % about 1 in 2,800, 90 % about 1 in 320,000. Weapon min and max damage are then set to the average of their two positions (`setDamageValues`), so they move together with σ/√2. Whole-number stats (mass, reactor drain) are rounded. Refire rate and weapon effectiveness are shown ÷1000, as in game.
-- **Stat table**: min / max over the ticked components; type a value (clamped to what they can roll) or drag the percentile slider (0 % = worst, 100 % = best: for mass, reactor drain, refire, energy per shot, booster consumption and droid command speed lower is better). The gold curves are the bell curve of the drops (weighted by the chosen ship's odds) and its S-shaped cumulative. Components that can't roll an entered value are greyed out and dropped from the selection (and come back when the value changes). One picked component with a fixed stat (min = max) fills that value in. *All entered values together* is the chance of one drop with every entered value at once.
-- **Save / Load Component** and **Use Component in Ship** save it in `swg_components` (`kind: 'loot'`); *Use* then returns to the Ship Builder and puts it in the slot you came from, or a matching slot still holding a default part. Stats you didn't enter use the typical (middle) roll.
-- **RE project**: *Add to RE Project* (needs at least one entered value) adds the component as a tile; a project holds components of one type and RE level, at most as many as its level. The summary shows, per stat, the best value among them (lowest for the lower-is-better stats) plus the RE bonus (level 1: 1 %, 2–3: 2 %, 4–5: 3 %, 6–7: 4 %, 8–9: 5 %, 10: 6 %; subtracted for lower-is-better stats). A stat with no value entered on any component uses the best typical roll, shown in grey with ~. RE projects are saved as components (`kind: 're'`) and can be used in the ship the same way.
-
-Tests: `web/test/swg.test.js` (LUA parsing, name list, stat math, mass), `web/test/swg-loot.test.js` (loot files, drop odds, roll distribution, RE projects).
-
-## SWG Crafting simulator (`/swg/crafting`)
-
-Simulates crafting on the NFS server: pick a profession tab (Artisan and Medic have tabs of their own), pick a schematic, enter resources and components, and read the stats after assembly, after the experimentation you choose, and at the experimentation cap. All math runs in the browser (`web/public/swg-craft-calc.js`, comments at the top explain it).
-
-**Data** — `web/data/swg-crafting.json`, built from the server scripts:
-
-```bash
-cd web
-node scripts/swg-import-crafting.js "C:\SWG\NFS source\swgnfs-nfs_unstable\swgnfs-nfs_unstable\MMOCoreORB\bin\scripts" ["<Core3>\MMOCoreORB\bin\scripts"]
-```
-
-It reads `managers/crafting/schematics.lua` (the schematics the server actually loads), each `object/draft_schematic/…` file (slots, resource classes, quantities, contributions, target) and the target object file (experimental properties: weights, min/max, precision, combine type). With public Core3 as the second folder, items whose stat ranges NFS changed get an **NFS** tag. Rerun after pulling server changes. Profession comes from the schematic's assembly skill / XP type (bio-engineer, spices, instruments, scout and Jedi are left out); Medic's schematics (basic medical components, Stimpacks A–D, Wound Medpacks A–B) are a fixed list in `lib/swgCrafting.js`. Schematics whose stats don't depend on materials are hidden unless ticked.
-
-**How the server combines things** (Core3 `ResourceLabratory` / `CraftingValues`, unchanged on NFS):
-- per resource stat, the quantity-weighted average over the resource slots (a resource without the stat is left out of that average);
-- per item stat, `weightedSum = Σ share × average` using the item's weights (e.g. rifle barrel 66 % CD / 33 % SR); experimentation cap = weightedSum / 1000; assembly % = weightedSum × (0.000015 × weightedSum + 0.015) / 100 × assembly modifier (Great success 1.0, Amazing 1.05, then −0.1 per step); value = min + % × (max − min);
-- components: the first component in each slot adds its stats × the slot's contribution (linear stats move min, max and value together); stats the item doesn't have are added as fixed values; armor layers and segments carry `<type>effectiveness` for their special types, which ends up in the armor piece's protection table;
-- experimentation: each point adds +8 / 7 / 5.5 / 1.5 / 1 / 0 / −4 / −7 / −8 % (Amazing … Critical failure) to every stat in its row, up to the cap.
-
-**Inputs**: one averaged value for every relevant stat, or each resource's stats per slot. Component slots take a saved item, a simulated component (crafted here at a value you give it), or stats entered by hand.
-
-**Ship Builder**: opening Crafting from the Ship Builder (its Crafting tab, a slot's *New crafted component…*, or the edit button on a crafted part) starts on Shipwright; from a slot, the list shows only the parts that fit it (*Show every schematic* lifts that). Saving a finished ship part — reactor, engine, shield, armor plating, capacitor, booster, droid interface, gun or launcher; not upgrade kits or missile packs — also saves it to the Ship Builder's components as *Crafted* (Mk from the schematic), with its crafting values turned into part stats the way the server does (`shipFields` in `swg-craft-calc.js`: effectiveness and refire ÷ 1000, engine acceleration / deceleration 0.8 / 0.6 × top speed). It then shows in every matching slot's menu, and *Put … in <slot>* drops it straight in. Deleting the crafted item removes that copy too; a looted part or RE project with the same name is never overwritten.
-
-**Which schematics show up**: two include / exclude lists, each a checkbox per schematic with profession tabs, search and *Include / Exclude all shown*:
-- **Admin › user › Crafting schematics** — what that user may see. Excluded schematics aren't sent to them at all and can't be saved as crafted items (`craftExcluded` on their `users` doc). Admins and the owner see everything.
-- **My Schematics** on the Crafting page — what you want in your own lists, within what you're allowed (`swg_prefs`, `craft` / `craft:<user>`). Hidden ones just drop out of the list; the count says how many.
-
-**Saved items** (Mongo `swg_crafted`, one doc per name): the stats the item carries into other schematics plus the inputs, so loading one puts the whole setup back. Saved items show up in matching component slots of other schematics (matched by template name; "Other saved items" lists the rest). Export / import as JSON from the Saved Items panel.
-
-Tests: `web/test/swg-crafting.test.js`.
 
 ## Adding more tools later
 

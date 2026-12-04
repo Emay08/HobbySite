@@ -92,7 +92,12 @@ function describeMatch(match, esc = (s) => s) {
  * is already there. Uses your most valuable owned version, else the watched version.
  * Returns the names that were added.
  */
-async function addToShortWatch(db, matches, note) {
+/**
+ * Puts matched cards on the short-term watch list (reprints, Treasure Chest, reward packs).
+ * Only cards you own where your most valuable copy is worth more than AUTO_WATCH_MIN_TIX
+ * (default 0.20 tix); cheap cards, and cards you only watch, are left off.
+ */
+async function addToShortWatch(db, matches, note, { minTix = Number(process.env.AUTO_WATCH_MIN_TIX ?? 0.2) } = {}) {
   const coll = db.collection('watchlist');
   const added = [];
   const seen = new Set();
@@ -101,8 +106,8 @@ async function addToShortWatch(db, matches, note) {
     if (seen.has(key)) continue;
     seen.add(key);
     if (m.watching.includes('short')) continue;
-    const v = (m.owned && m.owned.versions[0]) || m.watchIds[0];
-    if (!v || !v.mtgoId) continue;
+    const v = m.owned && m.owned.versions[0]; // most valuable owned copy first
+    if (!v || !v.mtgoId || v.price == null || v.price <= minTix) continue;
     const exists = await coll.findOne({ list: 'short', name: m.name });
     if (exists) continue;
     await coll.insertOne({
