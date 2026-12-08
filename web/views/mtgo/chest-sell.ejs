@@ -1,0 +1,70 @@
+<%- include('../partials/head') %>
+<%
+  const img = (id) => `https://api.scryfall.com/cards/mtgo/${encodeURIComponent(id)}?format=image&version=large`;
+%>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">MTGO · Treasure Chest</p>
+    <h1>Sell after the chest update</h1>
+    <p class="small"><a href="/mtgo/chest">← Current Treasure Chest</a></p>
+  </div>
+</div>
+<% if (!s) { %>
+  <div class="card"><p class="muted">The Treasure Chest watcher hasn't recorded the chest yet.</p></div>
+<% } else { %>
+<div class="card">
+  <p class="small">
+    Your cards that the update recorded <strong><%= fmt.date(s.recordedAt) %></strong><% if (s.lastUpdatedText) { %> (<%= s.lastUpdatedText.replace(/^Last Updated:\s*/i, 'page dated ') %>)<% } %> added to the chest: <strong><%= s.cards.length %></strong> of the <%= s.addedCount %> added versions, matched by name.
+    <%= s.knownBefore ? '' : 'Worked out from the CHANGELIST, because the watcher didn\'t see the chest before this update.' %>
+  </p>
+  <p class="small muted">
+    <strong>Dojo</strong> and <strong>Cardhoarder</strong> buy prices are live (what each bot would pay you now; Cardhoarder via hobbymini). The better offer is highlighted.
+    <strong>GoatBots</strong> is last night's average sell price<% if (s.pricesAt) { %> (<%= fmt.ago(s.pricesAt) %>)<% } %>, not a buy price; its ↗ link opens the card on GoatBots, where the live buy price is shown.
+  </p>
+  <p class="small" id="sell-status" aria-live="polite">Loading live prices…</p>
+</div>
+
+<% if (!s.cards.length) { %>
+  <div class="card"><p class="muted">None of the cards this update added are in your collection.</p></div>
+<% } else { %>
+<div class="card">
+  <div class="table-scroll">
+  <table class="table compact sell-table">
+    <thead><tr>
+      <th>Version</th><th class="num">Qty</th>
+      <th class="num" title="Last night's GoatBots average sell price (not a buy price)">GoatBots<br><span class="muted small">last night</span></th>
+      <th class="num">Dojo<br><span class="muted small">buys at</span></th>
+      <th class="num">Cardhoarder<br><span class="muted small">buys at</span></th>
+      <th class="num">Your copies<br><span class="muted small">at best offer</span></th>
+      <th></th>
+    </tr></thead>
+    <% for (const g of s.cards) { %>
+    <tbody class="sell-group" data-name="<%= g.name %>">
+      <tr class="sell-card">
+        <td colspan="7">
+          <a href="<%= fmt.cardUrl(g.name) %>"><strong><%= g.name %></strong></a>
+          <span class="small muted"> · added as <% g.chest.forEach((c, i) => { %><%= i ? ', ' : '' %><span class="setcode"><%= c.set %></span> <%= c.treatment %><% }) %></span>
+          <a class="small" href="<%= goatbotsUrl(g.name) %>" target="_blank" rel="noopener noreferrer">GoatBots ↗</a>
+        </td>
+      </tr>
+      <% for (const v of g.versions) { %>
+      <tr class="sell-version" data-mtgo="<%= v.mtgoId %>" data-set="<%= v.set %>" data-foil="<%= v.foil ? 1 : 0 %>" data-collector="<%= v.collector %>" data-qty="<%= v.qty %>" data-preview="<%= img(v.mtgoId) %>">
+        <td><span class="setcode"><%= v.set %></span><%= v.foil ? ' ✦' : '' %><% if (v.collector) { %> <span class="muted small">#<%= v.collector %></span><% } %></td>
+        <td class="num"><%= v.qty %></td>
+        <td class="num muted"><%= fmt.tix(v.goatbots) %></td>
+        <td class="num" data-vendor="dojo">…</td>
+        <td class="num" data-vendor="cardhoarder">…</td>
+        <td class="num strong" data-best>…</td>
+        <td class="small" data-links></td>
+      </tr>
+      <% } %>
+    </tbody>
+    <% } %>
+    <tfoot><tr><td colspan="5" class="num">All of these at the best live offer</td><td class="num strong" id="sell-total">…</td><td></td></tr></tfoot>
+  </table>
+  </div>
+</div>
+<% } %>
+<% } %>
+<script src="/static/sell.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>

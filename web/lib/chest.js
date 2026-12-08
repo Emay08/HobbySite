@@ -426,4 +426,72 @@ async function currentChest(db) {
   };
 }
 
-module.exports = { currentChest, priceStats, pickVersion, gbEntryFor, resolveVersions, isNewPrinting, curatedTables, contentsSig, OFFICIAL_URL };
+/**
+ * For the "Sell" page after a chest update: every version you own of each card the update
+ * added to the chest (any slot table; whole set boosters left out), matched by name.
+ * Cards in more than one added version are listed once. Live buy prices are fetched by the
+ * page itself, card by card (/mtgo/api/live).
+ */
+async function sellList(db) {
+  const snap = await currentSnapshot(db);
+  if (!snap) return null;
+  const { parsed, recordedAt } = snap;
+  const date = tc.pageDate(parsed.lastUpdatedText);
+  const rowsOf = (p) => ((p && p.slots) || []).flatMap((t) => t.cards.filter((c) => !tc.isProduct(c.name)).map((c) => ({ ...c, table: t.name })));
+
+  // what this update added: the watcher's before/after snapshots, else the CHANGELIST
+  let added;
+  if (snap.previous) {
+    const before = new Set(rowsOf(snap.previous).map((r) => tc.versionKey(r)));
+    added = rowsOf(parsed).filter((r) => !before.has(tc.versionKey(r)));
+  } else {
+    const hist = date ? await db.collection('tc_history').findOne({ _id: date }, { projection: { changes: 1 } }) : null;
+    const keys = new Set(((hist && hist.changes) || []).filter((r) => r.slots > 0 && r.slots - (r.change || 0) <= 0).map((r) => tc.versionKey(r)));
+    added = rowsOf(parsed).filter((r) => keys.has(tc.versionKey(r)));
+  }
+  const chestBy = new Map();
+  for (const r of added) {
+    const k = tc.keyPart(r.name);
+    if (!chestBy.has(k)) chestBy.set(k, []);
+    if (!chestBy.get(k).some((x) => tc.versionKey(x) === tc.versionKey(r))) chestBy.get(k).push(r);
+  }
+
+  const owned = await db
+    .collection('collection')
+    .aggregate([{ $match: { qty: { $gt: 0 }, mtgoId: { $nin: [null, '1'] } } }, { $project: { name: 1, mtgoId: 1, set: 1, foil: 1, qty: 1 } }])
+    .toArray();
+  const mineDocs = owned.filter((d) => chestBy.has(tc.keyPart(d.name)));
+  const ids = mineDocs.map((d) => d.mtgoId);
+  const [prices, cardDocs, meta] = await Promise.all([
+    db.collection('prices').find({ _id: { $in: ids } }, { projection: { price: 1 } }).toArray(),
+    db.collection('cards').find({ _id: { $in: ids } }, { projection: { collector: 1, rarity: 1 } }).toArray(),
+    db.collection('meta').findOne({ _id: 'priceSync' }, { projection: { updatedAt: 1 } }),
+  ]);
+  const priceBy = new Map(prices.map((p) => [p._id, p.price]));
+  const cardBy = new Map(cardDocs.map((c) => [c._id, c]));
+
+  const groups = new Map();
+  for (const d of mineDocs) {
+    const k = tc.keyPart(d.name);
+    if (!groups.has(k)) groups.set(k, { name: d.name, chest: chestBy.get(k), versions: [] });
+    const c = cardBy.get(d.mtgoId) || {};
+    groups.get(k).versions.push({ mtgoId: d.mtgoId, set: d.set, foil: !!d.foil, qty: d.qty, collector: c.collector || '', goatbots: priceBy.get(d.mtgoId) ?? null });
+  }
+  const cards = [...groups.values()].map((g) => {
+    g.versions.sort((a, b) => (b.goatbots ?? -1) - (a.goatbots ?? -1));
+    g.value = g.versions.reduce((n, v) => n + (v.goatbots || 0) * v.qty, 0);
+    return g;
+  });
+  cards.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  return {
+    recordedAt,
+    pageDate: date,
+    lastUpdatedText: parsed.lastUpdatedText,
+    addedCount: added.length,
+    knownBefore: !!snap.previous,
+    pricesAt: (meta && meta.updatedAt) || null,
+    cards,
+  };
+}
+
+module.exports = { sellList, currentChest, priceStats, pickVersion, gbEntryFor, resolveVersions, isNewPrinting, curatedTables, contentsSig, OFFICIAL_URL };

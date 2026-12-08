@@ -852,3 +852,7 @@ form.inline { display: inline; }
 .owned-versions div { white-space: nowrap; }
 .trade-edit-row > td { background: var(--bg-sunken); padding-top: .8rem; }
 .trade-edit-row .trade-form { margin-bottom: .2rem; }
+/* sell page */
+.sell-table .sell-card td { padding-top: .9rem; border-bottom: none; }
+.sell-table .sell-version td:first-child { padding-left: 1.2rem; }
+.sell-table .best-offer { color: var(--good); font-weight: 600; }

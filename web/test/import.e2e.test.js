@@ -262,6 +262,17 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     assert.match(page, /★<\/span><a href="\/mtgo\/card\/Ancient%20Tomb">Ancient Tomb<\/a>/);
     assert.match(page, /Mox Opal<\/a> <span class="new-badge">new<\/span>/);
     assert.match(page, /Removed this update <span class="muted small">\(1\)<\/span>[\s\S]*Grim Monolith/);
+    // Sell page: your owned versions of cards this update added (Mox Opal), not the ones already there
+    assert.match(page, /href="\/mtgo\/chest\/sell"/);
+    await db.collection('collection').insertOne({ _id: '70000', mtgoId: '70000', name: 'Mox Opal', set: 'SOM', foil: false, qty: 2 });
+    const sellPage = await html('/mtgo/chest/sell');
+    assert.match(sellPage, /Sell after the chest update/);
+    assert.match(sellPage, /<tbody class="sell-group" data-name="Mox Opal">/);
+    assert.match(sellPage, /added as <span class="setcode">SOM<\/span> Retro Frame/);
+    assert.match(sellPage, /data-mtgo="70000" data-set="SOM" data-foil="0" data-collector="[^"]*" data-qty="2"/);
+    assert.match(sellPage, /goatbots\.com\/card\/mox-opal/);
+    assert.doesNotMatch(sellPage, /data-name="Ancient Tomb"/); // in the chest before this update
+    assert.match(sellPage, /\/static\/sell\.js/);
     assert.match(page, /mtgo-treasure-chest-info/);
     assert.match(page, /Mar 4, 2026/); // recorded = when the snapshot was taken (4 p.m. Vancouver), not the page date
     assert.match(page, /New in CURATED SLOT/);

@@ -122,6 +122,9 @@ Your Google Sheet (Treasure Chest tabs + `buysell`) was converted to `vault-impo
 - **In the curated tables now**: every curated card in the chest, one collapsible list per table (the first open), most expensive first, with its version, slots and price; ★ = owned, ☆ = watched, *new* = added this update.
 - **Removed this update**: curated cards that were in the chest before this update and aren't now, from the watcher's previous page snapshot (if the watcher didn't see the chest before the update, the page says so).
 
+### Sell after a chest update — **Chest → Where to sell your added cards**
+`/mtgo/chest/sell`: every version you own of each card the latest update added to the chest (any slot table, set boosters left out; matched by name), most valuable first. For each version: quantity, GoatBots' price from last night (an average *sell* price, for reference), and **live buy prices** from Dojo and Cardhoarder (Cardhoarder via the home runner on hobbymini), with the better offer highlighted and what your copies would fetch there; a total at the bottom. Live prices load two cards at a time with a short pause, so neither bot gets a burst of requests. Each card links to its GoatBots page for their live buy price. GoatBots deliberately draws live prices as scrambled images so they can't be read automatically, so the site doesn't try to.
+
 Prices below 0.10 tix are shown to three decimals everywhere.
 
 ### Treasure Chest history — **Highlights → Treasure Chest → Update history**
