@@ -182,6 +182,19 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     page = await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer'));
     assert.match(page, /Bought 2 for 110\.00 tix · sold 1 for 62\.50 tix · net -47\.50 tix/);
     const tradeId = page.match(/\/trades\/([a-f0-9]{24})\/delete/)[1];
+    // Edit: the sale was logged without a version; add it later and fix the price
+    assert.match(page, new RegExp(`data-edit-trade="${tradeId}"`));
+    assert.match(page, new RegExp(`<tr class="trade-edit-row" id="edit-${tradeId}" hidden>`));
+    await form('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer') + `/trades/${tradeId}/edit`, { date: '2026-11-11', direction: 'sell', mtgoId: '90543', qty: '1', price: '60', counterparty: 'Cardhoarder', note: 'fixed' });
+    page = await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer'));
+    assert.match(page, /sold 1 for 60\.00 tix/);
+    assert.match(page, /2026-11-11/);
+    assert.match(page, new RegExp(`id="edit-${tradeId}" hidden>[\\s\\S]*?<option value="90543" selected>`));
+    // …but not to another card's version, or one that doesn't exist
+    await form('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer') + `/trades/${tradeId}/edit`, { direction: 'sell', mtgoId: '50000', qty: '1', price: '1' });
+    assert.match(await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer')), /That version is Force of Will[\s\S]*sold 1 for 60\.00 tix/);
+    await form('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer') + `/trades/${tradeId}/edit`, { direction: 'sell', mtgoId: '12345678', qty: '1', price: '1' });
+    assert.match(await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer')), /sold 1 for 60\.00 tix/);
     await form('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer') + `/trades/${tradeId}/delete`, {});
     assert.match(await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer')), /Bought 2 for 110\.00 tix · sold 0/);
     // A second CSV upload records per-card changes
@@ -305,6 +318,26 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.match(hl, /Next announcement: November 30, 2026[\s\S]*checking every 30 seconds/);
     assert.match(await html('/mtgo?category=reward-pack'), /class="chip active">Reward packs/);
     assert.match(await html('/mtgo/collection'), /Most valuable cards/);
+    // Recent trades: the last 28 days, topped up to 10 with older ones
+    {
+      const day = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date(Date.now() - n * 86400000));
+      const tr = db.collection('trades');
+      await tr.deleteMany({});
+      await tr.insertMany([
+        { name: 'Recent Card', nameLower: 'recent card', direction: 'buy', qty: 2, price: 1.5, date: day(3), source: 'manual', counterparty: 'a player' },
+        { name: 'Older Card', nameLower: 'older card', direction: 'sell', qty: 1, price: 4, date: day(60), source: 'goatbots' },
+        { name: 'Undated Card', nameLower: 'undated card', direction: 'buy', qty: 1, price: 1, date: null, source: 'sheet' },
+      ]);
+      let col = await html('/mtgo/collection');
+      assert.match(col, /id="recent-trades"/);
+      assert.match(col, /the latest 2 \(1 in the last 28 days\)/);
+      assert.match(col, /Recent Card[\s\S]*3\.00 tix[\s\S]*a player[\s\S]*Older Card[\s\S]*GoatBots/);
+      assert.doesNotMatch(col, /Undated Card/);
+      await tr.insertMany(Array.from({ length: 11 }, (_, i) => ({ name: `Card ${i}`, nameLower: `card ${i}`, direction: 'buy', qty: 1, price: 1, date: day(i + 1), source: 'manual' })));
+      col = await html('/mtgo/collection');
+      assert.match(col, /last 28 days ·/);
+      assert.doesNotMatch(col, /Older Card/);
+    }
     assert.match(await html('/home'), /MTGO Collection Manager/);
   });
 

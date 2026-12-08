@@ -92,12 +92,14 @@ test('Treasure Chest watcher end to end', { skip: !URI && 'TEST_MONGODB_URI not 
     assert.match(msg, /Next update: January 13, 10 a\.m\./);
     assert.match(msg, /✅ CHANGELIST matches the slot tables/);
     assert.doesNotMatch(msg, /odds \/ play point tables changed/);
-    assert.match(msg, /<b>Force of Will<\/b> — own 5 · 18\.40 tix \(ALL\), 12\.10 tix \(EMA\)/);
-    assert.match(msg, /<b>Lightning Bolt<\/b> — 0\.90 tix · on long-term watch list/);
-    assert.match(msg, /<b>Võx, Child of the Collective<\/b> — own 1/);
+    // One card per line; yours first (⭐) with what you own on the next line
+    assert.match(msg, /➕ <b>Added \(3\)<\/b>\n⭐ <b>Force of Will \(SOA, Japanese Mystical Archive\)<\/b>\n {6}↳ own 5 · 18\.40 tix \(ALL\), 12\.10 tix \(EMA\)\n/);
+    assert.match(msg, /⭐ <b>Lightning Bolt \(PRM, Retro Frame\)<\/b> ×2\n {6}↳ 0\.90 tix · on long-term watch list/);
+    assert.match(msg, /⭐ <b>Võx, Child of the Collective \(TRC, Extended Art Commander\)<\/b>\n {6}↳ own 1/);
+    assert.match(msg, /➖ <b>Removed \(2\)<\/b>\n[•⭐] .+\n[•⭐] .+\n/);
     // Only owned cards worth more than 0.20 tix go on the short list: not Lightning Bolt
     // (watched, not owned) or Võx (0.20 tix)
-    assert.match(msg, /Added to your short-term watch list: 1/);
+    assert.match(msg, /Added to your short-term watch list: Force of Will/);
     const short = await db.collection('watchlist').find({ list: 'short' }).sort({ name: 1 }).toArray();
     assert.deepStrictEqual(short.map((s) => [s.name, s.mtgoId, s.note]), [['Force of Will', '1001', 'Auto-added: Treasure Chest December 9']]);
     state = await db.collection('monitor_state').findOne({ _id: 'treasure-chest' });
@@ -121,8 +123,8 @@ test('Treasure Chest watcher end to end', { skip: !URI && 'TEST_MONGODB_URI not 
     assert.strictEqual(r.status, 'stale');
     msg = tg.sent[2];
     assert.match(msg, /The CHANGELIST was not updated/);
-    assert.match(msg, /<b>Ancestral Recall<\/b> — own 1 · 7\.50 tix \(VMA\)/);
-    assert.match(msg, /Added to your short-term watch list: 1/);
+    assert.match(msg, /⭐ <b>Ancestral Recall \(VMA\)<\/b>\n {6}↳ own 1 · 7\.50 tix \(VMA\)/);
+    assert.match(msg, /Added to your short-term watch list: Ancestral Recall/);
 
     // 7. …then the CHANGELIST catches up (checked against December, not against step 6)
     r = await runTreasureChest(db, { now: at(60 * 24 * 55 + 30), force: true, html: tcHtml({ date: 'January 13', nextUpdate: 'February 10, 10 a.m.', lastUpdated: '1/12/2027 1 p.m. PT', slots: janSlots, changelist: [['Ancestral Recall', 'VMA', '', 1, 1]] }) });
@@ -254,8 +256,8 @@ test('Player Reward Pack watcher end to end', { skip: !URI && 'TEST_MONGODB_URI 
     assert.deepStrictEqual(r.autoAdded, ['Crucible of Worlds']);
     assert.strictEqual(tg.sent.length, 1);
     assert.match(tg.sent[0], /Player Reward Packs changed<\/b> \(Last Updated: December 1, 2026\)/);
-    assert.match(tg.sent[0], /<b>Crucible of Worlds<\/b> — own 2[^\n]*— 5DN FOIL/);
-    assert.match(tg.sent[0], /Removed \(1\)<\/b>\n• Refute Destiny/);
+    assert.match(tg.sent[0], /➕ <b>Added \(2\)<\/b>\n⭐ <b>Crucible of Worlds \(5DN FOIL\)<\/b>\n {6}↳ own 2/);
+    assert.match(tg.sent[0], /Removed \(1\)<\/b>\n• Refute Destiny \(FRA FOIL Braintwister\)/);
     const h = await db.collection('highlights').findOne({ category: 'reward-pack' });
     assert.match(h.summary, /Yours: Crucible of Worlds/);
     assert.strictEqual(await db.collection('prp_snapshots').countDocuments(), 2);

@@ -154,7 +154,7 @@ async function runTreasureChest(db, { now = new Date(), force = false, html = nu
   const updateLabel = result.sectionDate ? `Treasure Chest ${result.sectionDate}` : 'Treasure Chest update';
   const autoAdded = notify ? await names.addToShortWatch(db, matches, `Auto-added: ${updateLabel}`) : [];
 
-  const message = buildMessage(result, parsed, matches, autoAdded);
+  const message = buildMessage(result, parsed, matches, autoAdded, index);
   let notified = false;
   if (notify) {
     try {
@@ -304,7 +304,7 @@ function cardLabel(d, e) {
   return `${e(d.name)} (${e(d.set)}${d.treatment ? `, ${e(d.treatment)}` : ''})`;
 }
 
-function buildMessage(r, parsed, matches, autoAdded) {
+function buildMessage(r, parsed, matches, autoAdded, index = new Map()) {
   const e = telegram.escapeHtml;
   const lines = [`💰 <b>Treasure Chest page updated</b>${r.sectionDate ? ` — ${e(r.sectionDate)}` : ''}`];
   const adds = r.step.filter((d) => d.from === 0 && d.to > 0).length;
@@ -340,14 +340,32 @@ function buildMessage(r, parsed, matches, autoAdded) {
     if (items.length > 15) lines.push(`…and ${items.length - 15} more`);
   }
 
-  lines.push('');
-  if (matches.length) {
-    lines.push(`<b>Added cards you own or watch (${matches.length}):</b>`);
-    for (const m of matches) lines.push(`• ${names.describeMatch(m, e)}`);
-    if (autoAdded.length) lines.push(`<i>Added to your short-term watch list: ${autoAdded.length}</i>`);
-  } else if (adds) {
-    lines.push('None of the added cards are in your collection or watch lists.');
+  // One card per line. Added cards you own or watch come first, marked ⭐, with what you
+  // own on the line below. (Long messages are split into several by telegram.sendLong.)
+  const added = r.step.filter((d) => d.from === 0 && d.to > 0);
+  const removed = r.step.filter((d) => d.to === 0);
+  const odds = r.step.filter((d) => d.from > 0 && d.to > 0);
+  const mine = (d) => names.lookup(index, d.name);
+  const slots = (n) => (n > 1 ? ` ×${n}` : '');
+  if (added.length) {
+    lines.push('', `➕ <b>Added (${added.length})</b>`);
+    const sorted = [...added].sort((a, b) => (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0) || a.name.localeCompare(b.name));
+    for (const d of sorted) {
+      const m = mine(d);
+      lines.push(`${m ? '⭐' : '•'} ${m ? '<b>' : ''}${cardLabel(d, e)}${m ? '</b>' : ''}${slots(d.to)}`);
+      if (m) lines.push(`      ↳ ${names.describeMatch(m, e).replace(/^<b>.*?<\/b> — /, '')}`);
+    }
+    if (!matches.length) lines.push('<i>None of these are in your collection or watch lists.</i>');
   }
+  if (removed.length) {
+    lines.push('', `➖ <b>Removed (${removed.length})</b>`);
+    for (const d of [...removed].sort((a, b) => a.name.localeCompare(b.name))) lines.push(`${mine(d) ? '⭐' : '•'} ${cardLabel(d, e)}`);
+  }
+  if (odds.length) {
+    lines.push('', `🔁 <b>Odds changed (${odds.length})</b>`);
+    for (const d of [...odds].sort((a, b) => a.name.localeCompare(b.name))) lines.push(`• ${cardLabel(d, e)}: ${d.from} → ${d.to} slots`);
+  }
+  if (autoAdded.length) lines.push('', `<i>Added to your short-term watch list: ${autoAdded.join(', ')}</i>`);
   lines.push('');
   lines.push(e(TC_URL));
   return lines.join('\n');

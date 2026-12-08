@@ -35,14 +35,16 @@ async function currentSnapshot(db) {
   const sig = contentsSig(snaps[0].parsed);
   let first = snaps[0];
   let sinceWatcherStart = true;
+  let previous = null; // the contents before this update, if the watcher saw them
   for (const s of snaps.slice(1)) {
     if (contentsSig(s.parsed) !== sig) {
       sinceWatcherStart = false;
+      previous = s.parsed;
       break;
     }
     first = s;
   }
-  return { parsed: snaps[0].parsed, latestAt: snaps[0].takenAt, recordedAt: first.takenAt, sinceWatcherStart };
+  return { parsed: snaps[0].parsed, latestAt: snaps[0].takenAt, recordedAt: first.takenAt, sinceWatcherStart, previous };
 }
 
 const STOP = new Set(['foil', 'the', 'and', 'of', 'mystical', 'archive', 'frame', 'art', 'sos', 'soa']);
@@ -334,6 +336,22 @@ async function currentChest(db) {
     map2.priceMap
   );
 
+  // the versions you actually own, with today's price (often not the chest version)
+  const ownedNames = mineKeys.filter((k) => ownedBy.has(k)).map((k) => ownedBy.get(k).name);
+  const ownedDocs = ownedNames.length
+    ? await db.collection('collection').find({ name: { $in: ownedNames }, qty: { $gt: 0 } }, { projection: { name: 1, mtgoId: 1, set: 1, foil: 1, qty: 1 } }).toArray()
+    : [];
+  const ownedPrices = new Map(
+    (await db.collection('prices').find({ _id: { $in: ownedDocs.map((d) => d.mtgoId).filter(Boolean) } }, { projection: { price: 1 } }).toArray()).map((p) => [p._id, p.price])
+  );
+  const ownedVersionsBy = new Map();
+  for (const d of ownedDocs) {
+    const k = tc.keyPart(d.name);
+    if (!ownedVersionsBy.has(k)) ownedVersionsBy.set(k, []);
+    ownedVersionsBy.get(k).push({ mtgoId: d.mtgoId, set: d.set, foil: !!d.foil, qty: d.qty, price: ownedPrices.get(d.mtgoId) ?? null });
+  }
+  for (const list of ownedVersionsBy.values()) list.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+
   const mine = mineKeys.map((k) => {
     const c = inChest.get(k);
     const versions = mineVersions.get(k);
@@ -349,11 +367,42 @@ async function currentChest(db) {
       change: st && st.base > 0 && top ? (top.price / st.base - 1) * 100 : null,
       low: st ? st.low : null,
       owned: ownedBy.has(k) ? ownedBy.get(k).qty : 0,
+      ownedVersions: ownedVersionsBy.get(k) || [],
       watch: watchBy.get(k) || [],
       sold: soldBy.get(k) || null,
     };
   });
   mine.sort((a, b) => (b.price ?? -1) - (a.price ?? -1) || a.name.localeCompare(b.name));
+
+  // ---- every curated card in the chest now, and the ones this update removed
+  const isMine = (name) => {
+    const k = tc.keyPart(name);
+    return ownedBy.has(k) ? 'owned' : watchBy.has(k) ? 'watched' : null;
+  };
+  const allRows = tables.flatMap((t) => t.cards.filter((c) => !tc.isProduct(c.name)).map((c) => ({ ...c, table: t.name })));
+  const map3 = await resolveVersions(db, allRows, { pageDate: date });
+  const withPrice = (r, m) => {
+    const v = m.versions.get(tc.versionKey(r)) || {};
+    return { ...r, mtgoId: v.mtgoId || null, via: v.via, price: v.mtgoId ? m.priceMap.get(v.mtgoId) ?? null : null, mine: isMine(r.name) };
+  };
+  const contents = tables.map((t) => ({
+    name: t.name,
+    cards: allRows
+      .filter((r) => r.table === t.name)
+      .map((r) => ({ ...withPrice(r, map3), isNew: addedKeys.has(tc.versionKey(r)) }))
+      .sort((a, b) => (b.price ?? -1) - (a.price ?? -1) || a.name.localeCompare(b.name)),
+  }));
+  let removed = null; // null = the watcher didn't see the chest before this update
+  if (snap.previous) {
+    const nowKeys = new Set(allRows.map((r) => tc.versionKey(r)));
+    const gone = curatedTables(snap.previous)
+      .flatMap((t) => t.cards.filter((c) => !tc.isProduct(c.name)).map((c) => ({ ...c, table: t.name })))
+      .filter((r) => !nowKeys.has(tc.versionKey(r)));
+    const seenKeys = new Set();
+    const unique = gone.filter((r) => !seenKeys.has(tc.versionKey(r)) && seenKeys.add(tc.versionKey(r)));
+    const map4 = unique.length ? await resolveVersions(db, unique, { pageDate: tc.pageDate(snap.previous.lastUpdatedText) }) : null;
+    removed = unique.map((r) => withPrice(r, map4)).sort((a, b) => (b.price ?? -1) - (a.price ?? -1) || a.name.localeCompare(b.name));
+  }
 
   return {
     officialUrl: OFFICIAL_URL,
@@ -372,6 +421,8 @@ async function currentChest(db) {
     graphedCount: graphed.length,
     series,
     mine,
+    contents,
+    removed,
   };
 }
 

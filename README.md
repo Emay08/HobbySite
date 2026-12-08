@@ -79,6 +79,9 @@ npm run dev                    # http://localhost:3000
 
 There is no sign-up page and no users table: the one allowed username and its bcrypt hash live in environment variables. Login attempts are rate-limited (10 per 15 min), sessions last 14 days, cookies are `httpOnly` + `SameSite=Strict` (+ `Secure` in production), and pages send `noindex`.
 
+### Recent trades
+At the bottom of the collection page: every trade dated in the last 28 days, or the latest 10 if there were fewer (spreadsheet entries without a date are left out). Card names link to the card's trade history.
+
 ### Updating your collection
 MTGO client → **Collection** → select all cards in your full collection → right-click → **Export** → **CSV**. Drag the file onto **MTGO → Update**. Each upload replaces the stored collection and shows what was added/removed. Headers are matched loosely, so exports from other tools that have *name* + *quantity* columns also work (cards without an MTGO ID won't get prices, though).
 
@@ -114,7 +117,10 @@ Your Google Sheet (Treasure Chest tabs + `buysell`) was converted to `vault-impo
 `/mtgo/chest`, built from the watcher's page snapshots:
 - **Last update recorded**: when the watcher first saw the chest's current contents (not the "Last Updated" date printed on the page). If the watcher started after the update, it says so. **Next update** comes from the page; there's a link to the official page.
 - **New in the first curated table**: the average GoatBots price, per day since the update was recorded, of the cards newly added this update to the first table of the curated section (whole sets left out). Points come from the daily `price_daily` snapshot plus today's prices. **New printings are left out**: a printing GoatBots first listed within two days before the update was recorded, or later, or one GoatBots doesn't list yet, has rough, volatile early prices. (The daily sync stamps each printing's `firstSeen` the first time GoatBots lists it; printings from the very first sync, or stored before `firstSeen` existed, count as established.) Each chest version is matched to an MTGO ID by name + set (+ foil). When a set has several printings of the card (e.g. the English and Japanese SOA Force of Will), the site fetches Scryfall's details for those printings and picks, in order: the variant **GoatBots' own Treasure Chest list** names ("Force of Will (Japanese)") → **✓**; the official page's Treatment; the "Regular" printing if there's no treatment; else the cheapest → **?**. The answer is remembered per update in `tc_versions`; a better-grounded one (usually GoatBots' list, a day or two after the update) replaces a weaker one and posts a *Treasure Chest version corrected* notice on Highlights.
-- **Your cards in the chest**: everything you own or watch that is in any curated table, matched by name, most expensive first. Columns: price (the card's most expensive chest version), **change** since the update (vs. the first price recorded after it was recorded), **low** (lowest price recorded since), your quantity, watch lists, and the chest versions. **↘ sold** marks cards you've sold since the update was recorded (GoatBots or logged trades, or unconfirmed drops in your collection) — hover it for details. Watched cards can be moved between short/long or removed right there; owned cards that aren't watched get + Short / + Long.
+- **Your cards in the chest**: everything you own or watch that is in any curated table, matched by name, most expensive first. Columns: price (the card's most expensive chest version), **change** since the update (vs. the first price recorded after it was recorded), **low** (lowest price recorded since), your quantity, **your versions** (today's price of each version you own, which is often not the one in the chest), watch lists, and the chest versions. **↘ sold** marks cards you've sold since the update was recorded (GoatBots or logged trades, or unconfirmed drops in your collection) — hover it for details. Watched cards can be moved between short/long or removed right there; owned cards that aren't watched get + Short / + Long.
+
+- **In the curated tables now**: every curated card in the chest, one collapsible list per table (the first open), most expensive first, with its version, slots and price; ★ = owned, ☆ = watched, *new* = added this update.
+- **Removed this update**: curated cards that were in the chest before this update and aren't now, from the watcher's previous page snapshot (if the watcher didn't see the chest before the update, the page says so).
 
 Prices below 0.10 tix are shown to three decimals everywhere.
 
@@ -140,7 +146,7 @@ Click any card name (collection, watch lists, targets, swaps) to open its page:
 
 - **Images and versions**: the image at the top is a version you own (if any); click any row in *All versions* to show that version instead. Hover any card image or version thumbnail (also in the watch-list / target / swap pickers) to see it full size next to the mouse. Each version is labelled from Scryfall — *Regular*, *Borderless · Showcase*, *Extended art*, *Retro frame*… plus its collector number — looked up by MTGO ID (one request per card, cached 30 days in `scryfall_cards`).
 - **All versions** on MTGO with: GoatBots' daily price (last night's average sell price, with 1-day change and a 90-day chart for tracked versions); **live** Cardhoarder and Dojo sell / buy prices and stock; the best offer in each row highlighted; *Short* / *Long* buttons to add or remove that version from either watch list.
-- **Trade history**: a log you fill in (bought / sold, version, quantity, tix each, with whom) with totals, plus the quantity changes recorded by each collection upload.
+- **Trade history**: a log you fill in (bought / sold, version, quantity, tix each, with whom) with totals, plus the quantity changes recorded by each collection upload. Trades you logged by hand have an **edit** link (e.g. to add the version later); GoatBots imports and spreadsheet entries are rebuilt from their sources, so they aren't editable.
 
 Where the prices come from:
 
@@ -178,7 +184,7 @@ Reads https://www.mtgo.com/news/mtgo-treasure-chest-info.
   - CHANGELIST not updated → the message says so, and the changes are worked out from the slot tables.
   - CHANGELIST wrong → the message lists the differences.
   - CHANGELIST fixed later → it's checked again against the page as it was before the update began.
-- **Message:** sent on every change: counts of added / removed / changed cards, new or removed slot tables, the next update date, the CHANGELIST check, and **the added cards that are in your collection or on a watch list** (matched by name, any version) with your versions' current prices. Those cards are also added to the short-term watch list.
+- **Message:** sent on every change: counts, new or removed slot tables, the next update date, the CHANGELIST check, then **one card per line**: ➕ added (yours first, marked ⭐, with what you own and its prices on the line below), ➖ removed, 🔁 odds changes. Owned cards worth more than 0.20 tix are also added to the short-term watch list. Telegram allows 4,096 characters per message, so a long message is split into several, marked (1/2), (2/2)…
 - **GoatBots' list:** the daily price job also reads https://www.goatbots.com/card/treasure-chest-booster once (robots.txt allows /card/ pages) and stores its *Top 100 Curated Cards* — name, variant, set, foil; not its prices, which GoatBots draws as images — in `gb_chest`. GoatBots usually updates it a day or two after a chest change. The chest page uses it to pin down versions (above).
 - **History:** each update is also written to `tc_history` (date from the page's "Last Updated"), with the full contents and the changes — see *Treasure Chest history* above.
 - The first check only records the page; nothing is sent.

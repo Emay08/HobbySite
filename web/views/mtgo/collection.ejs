@@ -139,5 +139,35 @@
     </nav>
   <% } %>
 </section>
+
+<section class="card" id="recent-trades">
+  <div class="section-head">
+    <h3>Recent trades</h3>
+    <span class="small muted"><%= recent.inWindow >= 10 || recent.rows.length <= recent.inWindow ? `last ${recent.days} days` : `the latest ${recent.rows.length} (${recent.inWindow} in the last ${recent.days} days)` %> · <a href="/mtgo/trades">all trades</a></span>
+  </div>
+  <% if (!recent.rows.length) { %>
+    <p class="small muted">No trades yet. Log one on a card's page, or <a href="/mtgo/trades">import your GoatBots trade history</a>.</p>
+  <% } else { %>
+  <div class="table-scroll">
+  <table class="table compact">
+    <thead><tr><th>Date</th><th>Card</th><th>Type</th><th>Version</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Total</th><th>With</th></tr></thead>
+    <tbody>
+    <% for (const t of recent.rows) { %>
+      <tr>
+        <td class="small"><%= t.date %></td>
+        <td><a class="cardlink" href="<%= fmt.cardUrl(t.name) %>#trades"><%= t.name %></a></td>
+        <td><span class="goal <%= t.direction === 'buy' ? 'goal-below' : 'goal-above' %>"><%= t.direction === 'buy' ? 'Bought' : 'Sold' %></span></td>
+        <td><% if (t.set) { %><span class="setcode"><%= t.set %></span><%= t.foil ? ' ✦' : '' %><% } else { %><span class="muted small">—</span><% } %></td>
+        <td class="num"><%= t.qty %></td>
+        <td class="num"><%= fmt.tix(t.price) %></td>
+        <td class="num"><%= t.price == null ? '—' : fmt.tix(t.price * t.qty) %></td>
+        <td class="small"><%= t.counterparty || (t.source === 'goatbots' ? 'GoatBots' : '') %></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+  </div>
+  <% } %>
+</section>
 <% } %>
 <%- include('../partials/foot') %>

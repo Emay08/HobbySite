@@ -120,15 +120,17 @@ async function runRewardPacks(db, { now = new Date(), force = false, fetcher = f
           const e = telegram.escapeHtml;
           const lines = [`🎁 <b>Player Reward Packs changed</b>${page.lastUpdatedText ? ` (Last Updated: ${e(page.lastUpdatedText)})` : ''}`];
           if (d.added.length) {
-            lines.push('', `<b>Added (${d.added.length})</b>`);
-            for (const c of d.added) {
+            lines.push('', `➕ <b>Added (${d.added.length})</b>`);
+            const sorted = [...d.added].sort((x, y) => (mine.some((m) => m.c === y) ? 1 : 0) - (mine.some((m) => m.c === x) ? 1 : 0) || x.name.localeCompare(y.name));
+            for (const c of sorted) {
               const m = mine.find((x) => x.c === c);
-              lines.push(`• ${m ? names.describeMatch(m.m, e) : `<b>${e(c.name)}</b>`} — ${e(version(c))}${c.slots > 1 ? ` ×${c.slots}` : ''}`);
+              lines.push(`${m ? '⭐ <b>' : '• '}${e(c.name)} (${e(version(c))})${m ? '</b>' : ''}${c.slots > 1 ? ` ×${c.slots}` : ''}`);
+              if (m) lines.push(`      ↳ ${names.describeMatch(m.m, e).replace(/^<b>.*?<\/b> — /, '')}`);
             }
           }
-          if (d.removed.length) lines.push('', `<b>Removed (${d.removed.length})</b>`, ...d.removed.map((c) => `• ${e(c.name)} — ${e(version(c))}`));
-          if (d.changed.length) lines.push('', `<b>Slots changed</b>`, ...d.changed.map((c) => `• ${e(c.name)} — ${e(version(c))}: ${c.from} → ${c.slots}`));
-          if (result.autoAdded.length) lines.push('', `<i>Added to your short-term watch list: ${result.autoAdded.length}</i>`);
+          if (d.removed.length) lines.push('', `➖ <b>Removed (${d.removed.length})</b>`, ...d.removed.map((c) => `• ${e(c.name)} (${e(version(c))})`));
+          if (d.changed.length) lines.push('', `🔁 <b>Slots changed (${d.changed.length})</b>`, ...d.changed.map((c) => `• ${e(c.name)} (${e(version(c))}): ${c.from} → ${c.slots}`));
+          if (result.autoAdded.length) lines.push('', `<i>Added to your short-term watch list: ${result.autoAdded.map(e).join(', ')}</i>`);
           lines.push('', URL);
           if (process.env.NOTIFY_REWARD_PACKS !== 'false') {
             try {

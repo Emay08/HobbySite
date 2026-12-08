@@ -842,3 +842,13 @@ form.inline { display: inline; }
 .cr-mine-panel { width: min(900px, calc(100vw - 2rem)); }
 .cr-mine-actions { display: flex; align-items: center; gap: .7rem; }
 .adm-schem-link { display: block; margin-top: .45rem; }
+
+/* chest page: full contents */
+.chest-table { margin: 0.4rem 0; }
+.chest-table > summary { cursor: pointer; padding: 0.3rem 0; }
+.new-badge { font-size: 0.7rem; padding: 0 0.35rem; border-radius: 0.6rem; background: var(--accent); color: var(--accent-ink); font-weight: 600; vertical-align: middle; }
+.mine-mark { color: var(--chest); margin-right: 0.3rem; }
+.mine-mark.watched { color: var(--muted); }
+.owned-versions div { white-space: nowrap; }
+.trade-edit-row > td { background: var(--bg-sunken); padding-top: .8rem; }
+.trade-edit-row .trade-form { margin-bottom: .2rem; }

@@ -130,7 +130,13 @@
       a.href = status.dataset.cardhoarder;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
-      status.append(' Cardhoarder blocks price lookups from this site’s server — ', a, '.');
+      status.append(
+        ch.via === 'home'
+          ? ' Cardhoarder is refusing lookups from hobbymini too — '
+          : ' Cardhoarder blocks lookups from this site’s server, and the home runner on hobbymini isn’t checking in (Highlights → Monitors) — ',
+        a,
+        '.'
+      );
     }
   }
 })();
@@ -149,3 +155,16 @@
     });
   });
 })();
+
+// Trade history: "edit" opens the row's edit form underneath it (and "cancel" closes it).
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-edit-trade]');
+  if (!btn) return;
+  const row = document.getElementById('edit-' + btn.dataset.editTrade);
+  if (!row) return;
+  row.hidden = !row.hidden;
+  if (!row.hidden) {
+    const first = row.querySelector('select[name="mtgoId"]');
+    if (first) first.focus();
+  }
+});

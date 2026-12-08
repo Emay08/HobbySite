@@ -241,8 +241,27 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
       { _id: '2026-03-06', date: '2026-03-06', prices: { 70000: 10 } },
       { _id: '2026-03-08', date: '2026-03-08', prices: { 70000: 12 } },
     ]);
+    // the chest before the update (so one card was removed), and a copy you own in another version
+    await db.collection('tc_snapshots').insertOne({
+      takenAt: new Date('2026-02-10T00:00:00Z'),
+      hash: 'old',
+      parsed: { lastUpdatedText: 'Last Updated: 2/8/2026 1 p.m. PT', slots: [{ name: 'CURATED SLOT', cards: [
+        { name: 'Ancient Tomb', set: 'UMA', treatment: '', slots: 1 },
+        { name: 'Grim Monolith', set: 'ULG', treatment: '', slots: 1 },
+      ] }] },
+    });
+    await db.collection('collection').insertOne({ _id: '80001', mtgoId: '80001', name: 'Ancient Tomb', set: 'VMA', foil: false, qty: 3 });
+    await db.collection('prices').updateOne({ _id: '80001' }, { $set: { price: 4.5 } }, { upsert: true });
     const page = await html('/mtgo/chest');
     assert.match(page, /Current Treasure Chest/);
+    // Your versions: the VMA copies you own, not the UMA one in the chest
+    assert.match(page, /Your versions<\/th>/);
+    assert.match(page, /class="num small owned-versions">\s*<div[^>]*>4\.50 tix <span class="setcode">VMA<\/span> <span class="muted">×3<\/span>/);
+    // every curated card now, with new markers, and what this update removed
+    assert.match(page, /In the curated tables now <span class="muted small">\(2\)<\/span>/); // the set booster is left out
+    assert.match(page, /★<\/span><a href="\/mtgo\/card\/Ancient%20Tomb">Ancient Tomb<\/a>/);
+    assert.match(page, /Mox Opal<\/a> <span class="new-badge">new<\/span>/);
+    assert.match(page, /Removed this update <span class="muted small">\(1\)<\/span>[\s\S]*Grim Monolith/);
     assert.match(page, /mtgo-treasure-chest-info/);
     assert.match(page, /Mar 4, 2026/); // recorded = when the snapshot was taken (4 p.m. Vancouver), not the page date
     assert.match(page, /New in CURATED SLOT/);

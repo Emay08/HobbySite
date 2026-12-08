@@ -113,6 +113,7 @@
       <th class="num" title="Compared with the first price recorded since the update (for now, prices are only recorded from Nov 20)">Change</th>
       <th class="num" title="Lowest price recorded since the update">Low</th>
       <th class="num">You own</th>
+      <th class="num" title="Today's GoatBots price of each version you own (often not the version in the chest)">Your versions</th>
       <th>Watch lists</th>
       <th>In the chest</th>
     </tr></thead>
@@ -129,6 +130,11 @@
         <td class="num <%= m.change == null ? '' : m.change >= 0 ? 'up' : 'down' %>" <% if (m.basePrice != null) { %>title="<%= fmt.tix(m.basePrice) %> on <%= fmt.date(m.baseDate) %>"<% } %>><%= m.change == null ? '—' : pct(m.change) %></td>
         <td class="num"><%= fmt.tix(m.low) %></td>
         <td class="num"><%= m.owned ? fmt.int(m.owned) : '' %></td>
+        <td class="num small owned-versions">
+          <% for (const o of m.ownedVersions) { %>
+            <div data-preview="<%= img(o.mtgoId) %>"><%= fmt.tix(o.price) %> <span class="setcode"><%= o.set %></span><%= o.foil ? ' ✦' : '' %><% if (o.qty > 1) { %> <span class="muted">×<%= o.qty %></span><% } %></div>
+          <% } %>
+        </td>
         <td class="small watch-actions">
           <% for (const w of m.watch) { %>
             <div>
@@ -152,6 +158,64 @@
     </tbody>
   </table>
   </div>
+  <% } %>
+</div>
+
+<%
+  const mark = (r) => r.mine === 'owned' ? '<span class="mine-mark" title="In your collection">★</span>' : r.mine === 'watched' ? '<span class="mine-mark watched" title="On a watch list">☆</span>' : '';
+%>
+<div class="card" id="contents">
+  <div class="section-head">
+    <h3>In the curated tables now <span class="muted small">(<%= c.contents.reduce((n, t) => n + t.cards.length, 0) %>)</span></h3>
+    <span class="small muted">★ owned · ☆ watched · <span class="new-badge">new</span> = added this update · most expensive first</span>
+  </div>
+  <% c.contents.forEach((t, i) => { %>
+    <details class="chest-table" <%= i === 0 ? 'open' : '' %>>
+      <summary><strong><%= t.name %></strong> <span class="muted small"><%= t.cards.length %> cards</span></summary>
+      <div class="table-scroll">
+      <table class="table compact">
+        <thead><tr><th>Card</th><th>Version</th><th class="num">Slots</th><th class="num">Price</th></tr></thead>
+        <tbody>
+        <% for (const r of t.cards) { %>
+          <tr <% if (r.mtgoId) { %>data-preview="<%= img(r.mtgoId) %>"<% } %>>
+            <td><%- mark(r) %><a href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a><% if (r.isNew) { %> <span class="new-badge">new</span><% } %></td>
+            <td class="small"><span class="setcode"><%= r.set %></span> <span class="muted"><%= r.treatment %></span><%- viaMark(r.via) %></td>
+            <td class="num"><%= r.slots %></td>
+            <td class="num"><%= r.price == null ? '—' : fmt.tix(r.price) %></td>
+          </tr>
+        <% } %>
+        </tbody>
+      </table>
+      </div>
+    </details>
+  <% }) %>
+</div>
+
+<div class="card" id="removed">
+  <div class="section-head">
+    <h3>Removed this update<% if (c.removed) { %> <span class="muted small">(<%= c.removed.length %>)</span><% } %></h3>
+    <span class="small muted">in a curated table before this update, not now</span>
+  </div>
+  <% if (!c.removed) { %>
+    <p class="muted small">The watcher didn't see the chest before this update, so it can't tell what was removed. <a href="/mtgo/tc">Update history</a> has the CHANGELIST.</p>
+  <% } else if (!c.removed.length) { %>
+    <p class="muted small">Nothing was removed from the curated tables.</p>
+  <% } else { %>
+    <div class="table-scroll">
+    <table class="table compact">
+      <thead><tr><th>Card</th><th>Version</th><th>Was in</th><th class="num">Price</th></tr></thead>
+      <tbody>
+      <% for (const r of c.removed) { %>
+        <tr <% if (r.mtgoId) { %>data-preview="<%= img(r.mtgoId) %>"<% } %>>
+          <td><%- mark(r) %><a href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a></td>
+          <td class="small"><span class="setcode"><%= r.set %></span> <span class="muted"><%= r.treatment %></span><%- viaMark(r.via) %></td>
+          <td class="small muted"><%= r.table %></td>
+          <td class="num"><%= r.price == null ? '—' : fmt.tix(r.price) %></td>
+        </tr>
+      <% } %>
+      </tbody>
+    </table>
+    </div>
   <% } %>
 </div>
 <% } %>

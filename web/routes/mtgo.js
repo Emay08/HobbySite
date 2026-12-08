@@ -70,13 +70,14 @@ router.get('/collection', async (req, res, next) => {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const pageSize = 50;
 
-    const [summary, topByPrice, bySet, byRarity, history, list] = await Promise.all([
+    const [summary, topByPrice, bySet, byRarity, history, list, recent] = await Promise.all([
       col.getSummary(),
       col.getTopCards({ limit: 15, by: 'price' }),
       col.getBreakdown('set'),
       col.getBreakdown('rarity'),
       col.getValueHistory(180),
       col.searchCards({ q, set, sort, page, pageSize }),
+      col.getRecentTrades(),
     ]);
 
     res.render('mtgo/collection', {
@@ -87,6 +88,7 @@ router.get('/collection', async (req, res, next) => {
       byRarity,
       history,
       list,
+      recent,
       query: { q, set, sort, page },
       pages: Math.max(1, Math.ceil(list.total / pageSize)),
     });

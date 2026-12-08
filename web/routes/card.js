@@ -242,6 +242,59 @@ router.post('/card/:name/trades', async (req, res, next) => {
   }
 });
 
+// Edit a trade you logged by hand (GoatBots imports and spreadsheet entries are rebuilt
+// from their sources, so they aren't editable here).
+router.post('/card/:name/trades/:id/edit', async (req, res, next) => {
+  const back = `${cardPath(req.params.name)}#trades`;
+  try {
+    const id = String(req.params.id);
+    if (!ObjectId.isValid(id)) return res.redirect(303, back);
+    const coll = getDb().collection('trades');
+    const filter = { _id: new ObjectId(id), source: { $nin: ['goatbots', 'sheet'] } };
+    const old = await coll.findOne(filter);
+    if (!old) {
+      req.session.flash = { type: 'error', message: "That trade can't be edited here." };
+      return res.redirect(303, back);
+    }
+    const direction = ['buy', 'sell'].includes(req.body.direction) ? req.body.direction : null;
+    const qty = num(req.body.qty, { min: 1, max: 10000 });
+    const price = num(req.body.price, { min: 0, max: 100000 });
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(req.body.date || '') ? req.body.date : old.date;
+    if (!direction || !qty) {
+      req.session.flash = { type: 'error', message: 'Choose bought or sold, and a quantity.' };
+      return res.redirect(303, back);
+    }
+    const version = req.body.mtgoId ? await cards.getCard(req.body.mtgoId) : null;
+    if (req.body.mtgoId && !version) {
+      req.session.flash = { type: 'error', message: "That version isn't in the card list." };
+      return res.redirect(303, back);
+    }
+    if (version && version.name.toLowerCase() !== old.nameLower) {
+      req.session.flash = { type: 'error', message: `That version is ${version.name}, not ${old.name}.` };
+      return res.redirect(303, back);
+    }
+    await coll.updateOne(filter, {
+      $set: {
+        mtgoId: version ? version.mtgoId : null,
+        set: version ? version.set : '',
+        foil: version ? version.foil : false,
+        direction,
+        qty,
+        price,
+        counterparty: text(req.body.counterparty, 80),
+        note: text(req.body.note),
+        date,
+        updatedAt: new Date(),
+      },
+    });
+    for (const m of new Set([old.mtgoId, version && version.mtgoId].filter(Boolean))) await reconcile(getDb(), { mtgoId: m });
+    req.session.flash = { type: 'ok', message: 'Trade updated.' };
+    res.redirect(303, back);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/card/:name/trades/:id/delete', async (req, res, next) => {
   try {
     const id = String(req.params.id);

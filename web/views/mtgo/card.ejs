@@ -142,7 +142,7 @@
       <select id="t-dir" name="direction"><option value="buy">Bought</option><option value="sell">Sold</option></select></div>
     <div><label for="t-ver">Version</label>
       <select id="t-ver" name="mtgoId"><option value="">Any / unknown</option>
-        <% for (const v of versions) { %><option value="<%= v.mtgoId %>"><%= v.set %><%= v.foil ? ' foil' : '' %> (#<%= v.mtgoId %>)</option><% } %>
+        <% for (const v of versions) { %><option value="<%= v.mtgoId %>"><%= v.set %><%= v.foil ? ' foil' : '' %><%= v.label ? ` · ${v.label}` : '' %> (#<%= v.mtgoId %>)</option><% } %>
       </select></div>
     <div><label for="t-qty">Qty</label><input id="t-qty" name="qty" type="text" inputmode="numeric" value="1"></div>
     <div><label for="t-price">Tix each</label><input id="t-price" name="price" type="text" inputmode="decimal" placeholder="0.00"></div>
@@ -172,9 +172,29 @@
           <td class="actions">
             <% if (t.source === 'goatbots') { %><a class="tag" href="/mtgo/trades?q=<%= encodeURIComponent(name) %>" title="Imported from your GoatBots trade history">GoatBots import</a>
             <% } else if (t.source === 'sheet') { %><a class="tag" href="/mtgo/import" title="From your spreadsheet import">Spreadsheet</a><form method="post" action="/mtgo/card/<%= encodeURIComponent(name) %>/trades/<%= encodeURIComponent(t._id) %>/delete"><button class="link small danger" type="submit" title="Leave this spreadsheet entry out">remove</button></form>
-            <% } else { %><form method="post" action="/mtgo/card/<%= encodeURIComponent(name) %>/trades/<%= t._id %>/delete"><button class="link small danger" type="submit">delete</button></form><% } %>
+            <% } else { %><button class="link small" type="button" data-edit-trade="<%= t._id %>">edit</button><form method="post" action="/mtgo/card/<%= encodeURIComponent(name) %>/trades/<%= t._id %>/delete"><button class="link small danger" type="submit">delete</button></form><% } %>
           </td>
         </tr>
+        <% if (t.source !== 'goatbots' && t.source !== 'sheet') { %>
+        <tr class="trade-edit-row" id="edit-<%= t._id %>" hidden>
+          <td colspan="9">
+            <form method="post" action="/mtgo/card/<%= encodeURIComponent(name) %>/trades/<%= t._id %>/edit" class="trade-form">
+              <div><label>Date</label><input type="date" name="date" value="<%= t.date || '' %>"></div>
+              <div><label>Type</label>
+                <select name="direction"><option value="buy" <%= t.direction === 'buy' ? 'selected' : '' %>>Bought</option><option value="sell" <%= t.direction === 'sell' ? 'selected' : '' %>>Sold</option></select></div>
+              <div><label>Version</label>
+                <select name="mtgoId"><option value="">Any / unknown</option>
+                  <% for (const v of versions) { %><option value="<%= v.mtgoId %>" <%= String(v.mtgoId) === String(t.mtgoId) ? 'selected' : '' %>><%= v.set %><%= v.foil ? ' foil' : '' %><%= v.label ? ` · ${v.label}` : '' %> (#<%= v.mtgoId %>)</option><% } %>
+                </select></div>
+              <div><label>Qty</label><input name="qty" type="text" inputmode="numeric" value="<%= t.qty %>"></div>
+              <div><label>Tix each</label><input name="price" type="text" inputmode="decimal" value="<%= t.price == null ? '' : t.price %>"></div>
+              <div><label>With</label><input name="counterparty" type="text" maxlength="80" value="<%= t.counterparty || '' %>"></div>
+              <div class="grow"><label>Note</label><input name="note" type="text" maxlength="200" value="<%= t.note || '' %>"></div>
+              <div class="add-submit"><button class="btn primary" type="submit">Save</button> <button class="link small" type="button" data-edit-trade="<%= t._id %>">cancel</button></div>
+            </form>
+          </td>
+        </tr>
+        <% } %>
       <% } %>
       </tbody>
     </table>

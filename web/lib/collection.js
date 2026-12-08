@@ -237,7 +237,24 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Trades for the bottom of the collection page: everything dated in the last `days` days,
+ * or the latest `min` if that's fewer. Spreadsheet entries without a date are left out.
+ */
+async function getRecentTrades({ days = 28, min = 10, max = 300, now = new Date() } = {}) {
+  const coll = getDb().collection('trades');
+  const tz = process.env.DISPLAY_TIMEZONE || 'America/Vancouver';
+  const cutoff = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(now.getTime() - days * 86400000));
+  const sort = { date: -1, at: -1, createdAt: -1 };
+  const projection = { name: 1, set: 1, foil: 1, mtgoId: 1, direction: 1, qty: 1, price: 1, counterparty: 1, date: 1, at: 1, source: 1 };
+  let rows = await coll.find({ date: { $gte: cutoff } }, { projection }).sort(sort).limit(max).toArray();
+  const inWindow = rows.length;
+  if (rows.length < min) rows = await coll.find({ date: { $type: 'string', $ne: '' } }, { projection }).sort(sort).limit(min).toArray();
+  return { rows, days, inWindow, cutoff };
+}
+
 module.exports = {
+  getRecentTrades,
   getSummary,
   getTopCards,
   getBreakdown,
