@@ -123,7 +123,12 @@ Your Google Sheet (Treasure Chest tabs + `buysell`) was converted to `vault-impo
 - **Removed this update**: curated cards that were in the chest before this update and aren't now, from the watcher's previous page snapshot (if the watcher didn't see the chest before the update, the page says so).
 
 ### Sell after a chest update — **Chest → Where to sell your added cards**
-`/mtgo/chest/sell`: every version you own of each card the latest update added to the chest (any slot table, set boosters left out; matched by name), most valuable first. For each version: quantity, GoatBots' price from last night (an average *sell* price, for reference), and **live buy prices** from Dojo and Cardhoarder (Cardhoarder via the home runner on hobbymini), with the better offer highlighted and what your copies would fetch there; a total at the bottom. Live prices load two cards at a time with a short pause, so neither bot gets a burst of requests. Each card links to its GoatBots page for their live buy price. GoatBots deliberately draws live prices as scrambled images so they can't be read automatically, so the site doesn't try to.
+`/mtgo/chest/sell`: every version you own of each card the latest update added to the chest (any slot table, set boosters left out; matched by name), most valuable first, with three live buy prices side by side:
+
+- **GoatBots**: copied from their card page exactly as they draw it. GoatBots draws prices as shapes, not text, so programs can't read them; the site doesn't read them either (`web/lib/goatbots.js` rebuilds each price's outline and nothing else, never turns it into a number or stores it), you read it. GoatBots pages are fetched one at a time, at least 3 seconds apart as their robots.txt asks, and reused for 10 minutes. When GoatBots has several versions in the same set and finish (e.g. English and Japanese), each is shown with its label. Hover for last night's average sell price.
+- **Dojo** and **Cardhoarder** (Cardhoarder via the home runner), as numbers: the better of the two is highlighted, and *Your copies* shows what they'd fetch there, with a total at the bottom. GoatBots can't take part in that comparison, since the site doesn't know its number.
+
+Cardhoarder's bot protection refuses the home runner too (HTTP 403 since Nov 2026), so that column shows "—" for now.
 
 Prices below 0.10 tix are shown to three decimals everywhere.
 

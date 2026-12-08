@@ -273,6 +273,7 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     assert.match(sellPage, /goatbots\.com\/card\/mox-opal/);
     assert.doesNotMatch(sellPage, /data-name="Ancient Tomb"/); // in the chest before this update
     assert.match(sellPage, /\/static\/sell\.js/);
+    assert.match(sellPage, /data-vendor="goatbots" data-nightly="[^"]*">…<\/td>/);
     assert.match(page, /mtgo-treasure-chest-info/);
     assert.match(page, /Mar 4, 2026/); // recorded = when the snapshot was taken (4 p.m. Vancouver), not the page date
     assert.match(page, /New in CURATED SLOT/);

@@ -78,7 +78,7 @@
   }
 
   function report() {
-    const parts = [`Live prices: ${done} of ${groups.length} cards`];
+    const parts = [`Dojo/Cardhoarder: ${done} of ${groups.length} cards`, `GoatBots: ${gbDone} of ${groups.length}${gbError ? ` (${gbError})` : ''}`];
     for (const [v, set] of Object.entries(problems)) if (set.size) parts.push(`${v === 'dojo' ? 'Dojo' : 'Cardhoarder'}: ${[...set].join('; ')}`);
     status.textContent = parts.join(' · ');
     if (totalCell) totalCell.textContent = tix(total);
@@ -99,6 +99,65 @@
       await new Promise((r) => setTimeout(r, 400));
     }
   }
+  // GoatBots: the price shapes as GoatBots draws them, one card at a time (the server spaces
+  // GoatBots requests 3 seconds apart). Versions are matched by set + foil; when GoatBots
+  // has several versions in that set and finish (e.g. English and Japanese), each is shown
+  // with its label.
+  let gbDone = 0;
+  let gbError = '';
+  function shape(svg) {
+    const span = document.createElement('span');
+    span.className = 'gb-shape';
+    span.innerHTML = svg; // rebuilt server-side from path outlines only (lib/goatbots.js)
+    return span;
+  }
+  function fillGoatbots(group, data) {
+    for (const tr of group.querySelectorAll('.sell-version')) {
+      const td = tr.querySelector('[data-vendor="goatbots"]');
+      td.textContent = '';
+      if (td.dataset.nightly) td.title = `Last night's GoatBots average sell price: ${tix(Number(td.dataset.nightly))}`;
+      if (!data.ok) {
+        td.textContent = '!';
+        td.title = data.error || 'no answer';
+        continue;
+      }
+      const foil = tr.dataset.foil === '1';
+      const cands = data.rows.filter((r) => r.set === tr.dataset.set.toUpperCase() && r.foil === foil);
+      if (!cands.length) {
+        td.textContent = '—';
+        td.title = 'GoatBots has no buy price for this version';
+        continue;
+      }
+      for (const c of cands) {
+        const line = document.createElement('div');
+        line.className = 'gb-line';
+        if (cands.length > 1) {
+          const lbl = document.createElement('span');
+          lbl.className = 'gb-label muted small';
+          lbl.textContent = c.variant || c.label;
+          line.append(lbl, ' ');
+        }
+        if (c.buy.svg) line.append(shape(c.buy.svg));
+        else line.append(c.buy.text || '—');
+        td.append(line);
+      }
+    }
+  }
+  async function gbWorker() {
+    for (const g of groups) {
+      try {
+        const res = await fetch('/mtgo/api/goatbots?name=' + encodeURIComponent(g.dataset.name), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const data = res.ok ? await res.json() : { ok: false, error: `HTTP ${res.status}` };
+        if (!data.ok) gbError = data.error;
+        fillGoatbots(g, data);
+      } catch (err) {
+        fillGoatbots(g, { ok: false, error: 'no answer' });
+      }
+      gbDone++;
+      report();
+    }
+  }
+
   report();
-  Promise.all([worker(), worker()]).then(report);
+  Promise.all([worker(), worker(), gbWorker()]).then(report);
 })();

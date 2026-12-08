@@ -18,8 +18,8 @@
     <%= s.knownBefore ? '' : 'Worked out from the CHANGELIST, because the watcher didn\'t see the chest before this update.' %>
   </p>
   <p class="small muted">
-    <strong>Dojo</strong> and <strong>Cardhoarder</strong> buy prices are live (what each bot would pay you now; Cardhoarder via hobbymini). The better offer is highlighted.
-    <strong>GoatBots</strong> is last night's average sell price<% if (s.pricesAt) { %> (<%= fmt.ago(s.pricesAt) %>)<% } %>, not a buy price; its ↗ link opens the card on GoatBots, where the live buy price is shown.
+    All buy prices are live: what each bot would pay you now. <strong>GoatBots</strong>' price is copied from their card page exactly as they draw it (they draw prices as pictures so programs can't read them, so the site doesn't: you read it). That also means it can't take part in the <strong>best offer</strong> column, which compares Dojo and Cardhoarder. GoatBots pages load one every 3 seconds, as their site asks.
+    <span class="muted">Hover a GoatBots price for last night's average sell price<% if (s.pricesAt) { %> (<%= fmt.ago(s.pricesAt) %>)<% } %>.</span>
   </p>
   <p class="small" id="sell-status" aria-live="polite">Loading live prices…</p>
 </div>
@@ -32,10 +32,10 @@
   <table class="table compact sell-table">
     <thead><tr>
       <th>Version</th><th class="num">Qty</th>
-      <th class="num" title="Last night's GoatBots average sell price (not a buy price)">GoatBots<br><span class="muted small">last night</span></th>
+      <th class="num" title="GoatBots' live buy price, shown as GoatBots draws it">GoatBots<br><span class="muted small">buys at</span></th>
       <th class="num">Dojo<br><span class="muted small">buys at</span></th>
       <th class="num">Cardhoarder<br><span class="muted small">buys at</span></th>
-      <th class="num">Your copies<br><span class="muted small">at best offer</span></th>
+      <th class="num">Your copies<br><span class="muted small">at best of Dojo / CH</span></th>
       <th></th>
     </tr></thead>
     <% for (const g of s.cards) { %>
@@ -51,7 +51,7 @@
       <tr class="sell-version" data-mtgo="<%= v.mtgoId %>" data-set="<%= v.set %>" data-foil="<%= v.foil ? 1 : 0 %>" data-collector="<%= v.collector %>" data-qty="<%= v.qty %>" data-preview="<%= img(v.mtgoId) %>">
         <td><span class="setcode"><%= v.set %></span><%= v.foil ? ' ✦' : '' %><% if (v.collector) { %> <span class="muted small">#<%= v.collector %></span><% } %></td>
         <td class="num"><%= v.qty %></td>
-        <td class="num muted"><%= fmt.tix(v.goatbots) %></td>
+        <td class="num gb-cell" data-vendor="goatbots" data-nightly="<%= v.goatbots == null ? '' : v.goatbots %>">…</td>
         <td class="num" data-vendor="dojo">…</td>
         <td class="num" data-vendor="cardhoarder">…</td>
         <td class="num strong" data-best>…</td>
@@ -60,7 +60,7 @@
       <% } %>
     </tbody>
     <% } %>
-    <tfoot><tr><td colspan="5" class="num">All of these at the best live offer</td><td class="num strong" id="sell-total">…</td><td></td></tr></tfoot>
+    <tfoot><tr><td colspan="5" class="num">All of these at the best Dojo / Cardhoarder offer</td><td class="num strong" id="sell-total">…</td><td></td></tr></tfoot>
   </table>
   </div>
 </div>

@@ -107,7 +107,9 @@ async function serveVendorRequests(db, { fetchImpl = fetch, now = () => new Date
       result = { ok: true, rows: await cardhoarder(doc.name, { fetchImpl, now: now().getTime() }) };
     } catch (err) {
       result = { ok: false, error: err.name === 'TimeoutError' ? 'timed out' : err.message, ...(err.blocked ? { blocked: true } : {}) };
-      log(`Cardhoarder "${doc.name}": ${result.error}`);
+      // a refusal is logged once, not for every card while the 6-hour pause lasts
+      if (!result.blocked || !blocked.logged) log(`Cardhoarder "${doc.name}": ${result.error}${result.blocked ? ' (pausing Cardhoarder lookups for 6 hours)' : ''}`);
+      blocked.logged = !!result.blocked;
     }
     await coll.updateOne({ _id: doc._id }, { $set: { status: 'done', result, doneAt: now() } });
     handled++;

@@ -41,12 +41,18 @@ async function main() {
   const startedAt = new Date();
   log(`Home runner started (Node ${process.version})`);
 
+  let lastHourly = Date.now();
   const tick = async () => {
     await heartbeat(db, { startedAt });
+    if (Date.now() - lastHourly >= 3600000) {
+      lastHourly = Date.now();
+      log('Still running.');
+    }
     for (const [label, run] of [['Treasure Chest', runTreasureChest], ['Player Reward Packs', runRewardPacks]]) {
       try {
-        const r = await run(db, { log });
-        if (!r.skipped) log(`${label}: ${r.changed ? 'changed' : 'checked, no change'}`);
+        // Only changes and problems go in the log (a quiet check every 30 s would fill it)
+        const r = await run(db, { log: (s) => !/no change|unchanged/i.test(s) && log(s) });
+        if (!r.skipped && r.changed) log(`${label}: changed`);
       } catch (err) {
         log(`${label} failed: ${err.message}`);
       }

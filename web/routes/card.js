@@ -3,6 +3,7 @@ const { ObjectId } = require('mongodb');
 const { getDb } = require('../lib/db');
 const cards = require('../lib/cards');
 const vendors = require('../lib/vendors');
+const goatbots = require('../lib/goatbots');
 const { reconcile, localDate } = require('../lib/reconcile');
 const search = require('../lib/search');
 const tcHistory = require('../lib/tcHistory');
@@ -159,6 +160,18 @@ router.get('/api/live', async (req, res, next) => {
     const name = text(req.query.name, 150);
     if (!name) return res.status(400).json({ error: 'name required' });
     res.json(await vendors.livePrices(name, { db: getDb() }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GoatBots' live prices as GoatBots draws them (see lib/goatbots.js): shapes to show, not numbers.
+router.get('/api/goatbots', async (req, res, next) => {
+  try {
+    const name = text(req.query.name, 150);
+    if (!name) return res.status(400).json({ error: 'name required' });
+    if (process.env.VENDOR_LIVE_DISABLED === '1') return res.json({ ok: false, error: 'live prices are turned off' });
+    res.json(await goatbots.livePriceShapes(name));
   } catch (err) {
     next(err);
   }

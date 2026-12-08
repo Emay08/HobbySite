@@ -856,3 +856,8 @@ form.inline { display: inline; }
 .sell-table .sell-card td { padding-top: .9rem; border-bottom: none; }
 .sell-table .sell-version td:first-child { padding-left: 1.2rem; }
 .sell-table .best-offer { color: var(--good); font-weight: 600; }
+
+/* GoatBots prices as GoatBots draws them */
+.gb-shape svg.gb-price { height: 1.05em; width: auto; vertical-align: -0.15em; }
+.gb-cell .gb-line { white-space: nowrap; line-height: 1.5; }
+.gb-cell .gb-label { margin-right: .2rem; }
