@@ -38,6 +38,13 @@ test('daily sync: prices, history, alerts', { skip: !URI && 'TEST_MONGODB_URI no
     url = String(url);
     if (url.includes('price-history')) return new Response(zipOf('price-history-x.txt', priceFile));
     if (url.includes('card-definitions')) return new Response(zipOf('card-definitions.txt', cardsFile));
+    if (url.includes('mtgjson.com') && url.includes('cardIdentifiers'))
+      return new Response(require('zlib').gzipSync('uuid,scryfallId,mtgoId,mtgoFoilId\nu-rag,s1,90542,90543\nu-paper,s2,,\n'));
+    if (url.includes('mtgjson.com') && url.includes('AllPricesToday'))
+      return new Response(require('zlib').gzipSync(JSON.stringify({ data: {
+        'u-rag': { mtgo: { cardhoarder: { buylist: {}, retail: { normal: { '2026-12-07': 44, '2026-12-08': 45.1 }, foil: { '2026-12-08': 70 } }, currency: 'USD' } } },
+        'u-paper': { paper: { cardkingdom: { retail: { normal: { '2026-12-08': 3 } } } } },
+      } })));
     if (url.includes('api.telegram.org')) {
       sent.push(JSON.parse(opts.body).text);
       return Response.json({ ok: true, result: {} });
@@ -51,6 +58,11 @@ test('daily sync: prices, history, alerts', { skip: !URI && 'TEST_MONGODB_URI no
 
     // Day 0: establish prices, then add the user's lists
     await runDailySync(db, { log });
+    // Cardhoarder sell prices from MTGJSON, by MTGO id (normal and foil)
+    assert.deepStrictEqual(
+      (await db.collection('ch_prices').find().sort({ _id: 1 }).toArray()).map((d) => [d._id, d.sell, d.date]),
+      [['90542', 45.1, '2026-12-08'], ['90543', 70, '2026-12-08']]
+    );
     assert.strictEqual(await db.collection('cards').countDocuments(), 4);
     await db.collection('collection').insertOne({ _id: '90543', mtgoId: '90543', name: 'Ragavan, Nimble Pilferer', qty: 2, set: 'MH2', foil: true });
     await db.collection('watchlist').insertOne({ list: 'short', mtgoId: '50000', name: 'Force of Will', set: 'EMA', foil: false, alertPct: 10 });

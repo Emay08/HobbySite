@@ -66,6 +66,14 @@
         const src = vendor === 'cardhoarder' ? ch : dj;
         const row = vendor === 'cardhoarder' ? chRow : djRow;
         td.classList.remove('best');
+        // Cardhoarder's live lookup is refused: last night's sell price from MTGJSON instead
+        const nightly = data.cardhoarderNightly;
+        if (vendor === 'cardhoarder' && !src.ok && field === 'sell' && nightly && nightly.byId[id] != null) {
+          td.textContent = money(nightly.byId[id]);
+          td.title = `Cardhoarder's sell price on ${nightly.date} (MTGJSON, nightly); their live prices aren't available`;
+          td.classList.add('nightly');
+          return;
+        }
         if (!src.ok && src.blocked) {
           td.textContent = '—';
           td.title = src.error;
@@ -125,6 +133,7 @@
     if (!ch.ok && !ch.blocked) problems.push('Cardhoarder: ' + ch.error);
     if (!dj.ok) problems.push('Dojo: ' + dj.error);
     status.textContent = `Live prices from ${time}${data.cached ? ' (cached)' : ''}.` + (problems.length ? ' ' + problems.join(' · ') : '') + ' Best offers are highlighted.';
+    if (!ch.ok && data.cardhoarderNightly) status.append(` Cardhoarder ☾ = their sell price on ${data.cardhoarderNightly.date}, from MTGJSON.`);
     if (ch.blocked && status.dataset.cardhoarder) {
       const a = el('a', null, 'see their site ↗');
       a.href = status.dataset.cardhoarder;

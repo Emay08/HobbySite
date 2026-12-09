@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Vault: Cardhoarder prices",
+  "version": "1.0",
+  "description": "On the Vault's sell page, looks up Cardhoarder's live prices for your cards in a Cardhoarder tab in this browser, when you click the button.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://www.cardhoarder.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://ericmay.org/mtgo/*", "https://www.ericmay.org/mtgo/*", "http://localhost/mtgo/*"],
+      "js": ["vault.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

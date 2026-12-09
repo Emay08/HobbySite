@@ -129,3 +129,24 @@ test('Cardhoarder via the home runner when it is checking in', { skip: !process.
     await client.close();
   }
 });
+
+test("Cardhoarder: last night's sell prices (MTGJSON) come with the live lookup", { skip: !process.env.TEST_MONGODB_URI && 'TEST_MONGODB_URI not set' }, async () => {
+  const { MongoClient } = require('mongodb');
+  const { cardhoarderNightly } = require('../lib/vendors');
+  const client = await new MongoClient(process.env.TEST_MONGODB_URI).connect();
+  const db = client.db('mtgo_vendor_nightly_test');
+  await db.dropDatabase();
+  try {
+    await db.collection('cards').insertMany([{ _id: '100', name: 'Force of Will' }, { _id: '101', name: 'Force of Will' }, { _id: '200', name: 'Opt' }]);
+    await db.collection('ch_prices').insertMany([{ _id: '100', sell: 60.5, date: '2026-12-08' }, { _id: '200', sell: 0.02, date: '2026-12-08' }]);
+    assert.deepStrictEqual(await cardhoarderNightly(db, 'Force of Will'), { date: '2026-12-08', byId: { 100: 60.5 } });
+    assert.strictEqual(await cardhoarderNightly(db, 'Nope'), null);
+    _cache.clear();
+    const r = await livePrices('Force of Will', { db, fetchImpl: async () => new Response('blocked', { status: 403 }), now: Date.now() });
+    assert.deepStrictEqual(r.cardhoarderNightly, { date: '2026-12-08', byId: { 100: 60.5 } });
+  } finally {
+    _cache.clear();
+    await db.dropDatabase();
+    await client.close();
+  }
+});

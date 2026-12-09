@@ -3,6 +3,7 @@ const cards = require('./cards');
 const alerts = require('./alerts');
 const chestPrices = require('./chestPrices');
 const gbChest = require('./gbChest');
+const mtgjson = require('./mtgjson');
 
 /**
  * The whole daily job, shared by the Azure timer and the local script:
@@ -37,6 +38,15 @@ async function runDailySync(db, { log = console.log, sendAlerts = true, ...opts 
       await gbChest.runGbChest(db, { log });
     } catch (err) {
       log(`GoatBots Treasure Chest list skipped: ${err.message}`);
+    }
+  }
+
+  // Cardhoarder's sell prices, from MTGJSON (Cardhoarder refuses automated lookups)
+  if (!opts.skipMtgjson) {
+    try {
+      await mtgjson.runMtgjson(db, { log });
+    } catch (err) {
+      log(`MTGJSON Cardhoarder prices skipped: ${err.message}`);
     }
   }
 

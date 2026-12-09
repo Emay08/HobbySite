@@ -861,3 +861,6 @@ form.inline { display: inline; }
 .gb-shape svg.gb-price { height: 1.05em; width: auto; vertical-align: -0.15em; }
 .gb-cell .gb-line { white-space: nowrap; line-height: 1.5; }
 .gb-cell .gb-label { margin-right: .2rem; }
+
+td.live.nightly { font-style: italic; color: var(--muted); }
+td.live.nightly::after { content: ' ☾'; font-style: normal; font-size: .75em; }

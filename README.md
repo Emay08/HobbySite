@@ -41,6 +41,7 @@ hobbymini (home PC) – "Vault home runner" scheduled task (functions/scripts/ho
 | `monitor_state` | functions            | Each watcher's state: last run, last error, schedule |
 | `tc_snapshots`  | functions/treasureChest | Parsed copies of the Treasure Chest page (last 30 changes) |
 | `reprint_seen`  | functions/spoilerWatch  | Scryfall printing IDs the reprint watch has already looked at |
+| `ch_prices`     | functions/priceSync  | Cardhoarder's sell price per MTGO id, nightly from MTGJSON (no buy prices: MTGJSON has none for Cardhoarder) |
 | `vendor_requests` | web + home runner | Cardhoarder lookups waiting for / answered by the home runner (kept a day) |
 | `prp_snapshots` | functions/watchers      | Every version of the Player Reward Pack contents |
 | `meta`          | functions/priceSync  | Last price sync time |
@@ -128,7 +129,7 @@ Your Google Sheet (Treasure Chest tabs + `buysell`) was converted to `vault-impo
 - **GoatBots**: copied from their card page exactly as they draw it. GoatBots draws prices as shapes, not text, so programs can't read them; the site doesn't read them either (`web/lib/goatbots.js` rebuilds each price's outline and nothing else, never turns it into a number or stores it), you read it. GoatBots pages are fetched one at a time, at least 3 seconds apart as their robots.txt asks, and reused for 10 minutes. When GoatBots has several versions in the same set and finish (e.g. English and Japanese), each is shown with its label. Hover for last night's average sell price.
 - **Dojo** and **Cardhoarder** (Cardhoarder via the home runner), as numbers: the better of the two is highlighted, and *Your copies* shows what they'd fetch there, with a total at the bottom. GoatBots can't take part in that comparison, since the site doesn't know its number.
 
-Cardhoarder's bot protection refuses the home runner too (HTTP 403 since Nov 2026), so that column shows "—" for now.
+**Cardhoarder** refuses automated lookups from the site's server and from the home runner (HTTP 403), so its live prices come from the **Vault browser extension** (`extension/`, see its README to install): with it installed, the sell page shows **Load Cardhoarder prices**; clicking it looks each card up in a Cardhoarder tab in your own browser, one at a time with a short pause, and the Cardhoarder column and best offer fill in. Nothing runs unless you click.
 
 Prices below 0.10 tix are shown to three decimals everywhere.
 
@@ -161,7 +162,7 @@ Where the prices come from:
 | Vendor | Freshness | How |
 |--------|-----------|-----|
 | GoatBots | daily (published ~5:30 AM CET) | their public download, as before. Their live prices are deliberately drawn as obfuscated images to stop automated reading, so the page links to GoatBots' own card page for those. |
-| Cardhoarder | live, via hobbymini | one request per card page view (their search, exact name). Their card ids are MTGO catalog ids, so prices match your versions exactly. Cardhoarder's Cloudflare protection refuses requests from Azure (HTTP 403), so the lookup is done by the home runner on hobbymini (see *Home runner*). When it isn't running, the site asks directly; after a 403 it stops asking for 6 hours and the card page links to Cardhoarder's own page instead. |
+| Cardhoarder | nightly sell price; live in your browser | Cardhoarder refuses automated lookups (HTTP 403, from Azure and from home alike). Card pages show their **sell price from last night**, marked ☾, from MTGJSON's daily file (stored in `ch_prices` by the daily job; MTGJSON has no Cardhoarder buy prices). Live buy and sell prices come from the **browser extension** on the sell page. |
 | Dojo | live | one request per card page view (their price table search). Columns are read by their header names (Buy TIX, Sell TIX, Stock…), so a new column doesn't shift the prices. Matched to versions by set + collector number + foil (or set + foil when that's unambiguous). |
 
 Live results are cached for 2 minutes. If a vendor blocks or times out, its columns show "!" with the reason and the rest of the page still works. Set `VENDOR_LIVE_DISABLED=1` on the web app to turn live lookups off.

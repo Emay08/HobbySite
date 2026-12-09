@@ -193,13 +193,28 @@ async function settle(fn) {
 }
 
 /** Live prices for one card name from all vendors, cached for TTL_MS. */
+/**
+ * Cardhoarder's sell prices from last night (MTGJSON, stored by the daily job in
+ * `ch_prices`), for every version of the card: shown when the live lookup isn't available.
+ */
+async function cardhoarderNightly(db, name) {
+  const ids = (await db.collection('cards').find({ name }, { projection: { _id: 1 } }).toArray()).map((c) => String(c._id));
+  if (!ids.length) return null;
+  const rows = await db.collection('ch_prices').find({ _id: { $in: ids } }, { projection: { sell: 1, date: 1 } }).toArray();
+  if (!rows.length) return null;
+  const byId = {};
+  for (const r of rows) byId[r._id] = r.sell;
+  return { date: rows.map((r) => r.date).sort().pop(), byId };
+}
+
 async function livePrices(name, { fetchImpl = fetch, now = Date.now(), db = null } = {}) {
   if (process.env.VENDOR_LIVE_DISABLED === '1') {
     return { fetchedAt: new Date(now).toISOString(), vendors: {}, disabled: true };
   }
   const key = norm(name);
   const hit = cache.get(key);
-  if (hit && now - hit.at < TTL_MS) return { ...hit.data, cached: true };
+  const nightly = db ? await cardhoarderNightly(db, name).catch(() => null) : null;
+  if (hit && now - hit.at < TTL_MS) return { ...hit.data, cached: true, ...(nightly ? { cardhoarderNightly: nightly } : {}) };
   const viaHome = db ? await homeActive(db, now).catch(() => false) : false;
   const [ch, dj] = await Promise.all([
     settle(() => (viaHome ? cardhoarderViaHome(db, name, { now }) : cardhoarder(name, fetchImpl, now))),
@@ -209,7 +224,7 @@ async function livePrices(name, { fetchImpl = fetch, now = Date.now(), db = null
   const data = { fetchedAt: new Date(now).toISOString(), vendors: { cardhoarder: ch, dojo: dj } };
   if (ch.ok || ch.blocked) cache.set(key, { at: now, data }); // don't cache "no answer yet"
   if (cache.size > 500) cache.delete(cache.keys().next().value);
-  return data;
+  return nightly ? { ...data, cardhoarderNightly: nightly } : data;
 }
 
 /** GoatBots card page URL (their slugs: lower case, punctuation dropped, spaces → dashes). */
@@ -218,4 +233,4 @@ function goatbotsUrl(name) {
   return `https://www.goatbots.com/card/${slug}`;
 }
 
-module.exports = { cardhoarderViaHome, livePrices, parseCardhoarder, parseDojo, goatbotsUrl, cardhoarder, dojo, _cache: cache, _blocked: blocked };
+module.exports = { cardhoarderNightly, cardhoarderViaHome, livePrices, parseCardhoarder, parseDojo, goatbotsUrl, cardhoarder, dojo, _cache: cache, _blocked: blocked };

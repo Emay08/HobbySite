@@ -18,10 +18,11 @@
     <%= s.knownBefore ? '' : 'Worked out from the CHANGELIST, because the watcher didn\'t see the chest before this update.' %>
   </p>
   <p class="small muted">
-    All buy prices are live: what each bot would pay you now. <strong>GoatBots</strong>' price is copied from their card page exactly as they draw it (they draw prices as pictures so programs can't read them, so the site doesn't: you read it). That also means it can't take part in the <strong>best offer</strong> column, which compares Dojo and Cardhoarder. GoatBots pages load one every 3 seconds, as their site asks.
+    All buy prices are live: what each bot would pay you now. <strong>Cardhoarder</strong> refuses lookups from this site, so its prices come through the Vault extension in your browser, when you click its button. <strong>GoatBots</strong>' price is copied from their card page exactly as they draw it (they draw prices as pictures so programs can't read them, so the site doesn't: you read it). That also means it can't take part in the <strong>best offer</strong> column, which compares Dojo and Cardhoarder. GoatBots pages load one every 3 seconds, as their site asks.
     <span class="muted">Hover a GoatBots price for last night's average sell price<% if (s.pricesAt) { %> (<%= fmt.ago(s.pricesAt) %>)<% } %>.</span>
   </p>
   <p class="small" id="sell-status" aria-live="polite">Loading live prices…</p>
+  <p class="small" id="sell-extension"></p>
 </div>
 
 <% if (!s.cards.length) { %>

@@ -12,8 +12,11 @@
 
   const tix = (n) => (n == null ? '—' : `${Number(n).toFixed(n > 0 && n < 0.1 ? 3 : 2)} tix`);
   const key = (set, foil, n) => `${String(set || '').toUpperCase()}|${foil ? 1 : 0}|${String(n || '').replace(/^0+/, '').toLowerCase()}`;
-  let total = 0;
   let done = 0;
+  // The Vault browser extension (extension/) fetches Cardhoarder's live prices from your own
+  // browser, since Cardhoarder refuses the site's server. Present → a button; absent → a hint.
+  const hasExtension = () => document.documentElement.dataset.vaultCardhoarder === '1';
+  let extState = '';
   const problems = { dojo: new Set(), cardhoarder: new Set() };
 
   function cell(td, price, src) {
@@ -36,7 +39,7 @@
   function fill(group, data) {
     const ch = (data.vendors && data.vendors.cardhoarder) || { ok: false, error: data.disabled ? 'live prices are turned off' : 'no data' };
     const dj = (data.vendors && data.vendors.dojo) || { ok: false, error: data.disabled ? 'live prices are turned off' : 'no data' };
-    if (!ch.ok) problems.cardhoarder.add(ch.blocked ? (ch.via === 'home' ? 'refusing hobbymini too' : 'blocks the site’s server; is the home runner on hobbymini running?') : ch.error);
+    if (!ch.ok && !hasExtension()) problems.cardhoarder.add(ch.blocked ? (ch.via === 'home' ? 'refusing hobbymini too' : 'blocks the site’s server; is the home runner on hobbymini running?') : ch.error);
     if (!dj.ok) problems.dojo.add(dj.error);
     const rows = Array.from(group.querySelectorAll('.sell-version'));
     // Dojo: set + foil + collector number; otherwise set + foil when that's unambiguous on both sides
@@ -54,34 +57,125 @@
       const djTd = tr.querySelector('[data-vendor="dojo"]');
       const chTd = tr.querySelector('[data-vendor="cardhoarder"]');
       cell(djTd, djRow ? djRow.buy : null, dj);
-      cell(chTd, chRow ? chRow.buy : null, ch);
-      const offers = [
-        ['dojo', djRow && djRow.buy, djTd],
-        ['cardhoarder', chRow && chRow.buy, chTd],
-      ].filter((o) => typeof o[1] === 'number' && o[1] > 0);
-      const bestTd = tr.querySelector('[data-best]');
-      if (offers.length) {
-        offers.sort((a, b) => b[1] - a[1]);
-        offers[0][2].classList.add('best-offer');
-        const value = offers[0][1] * Number(tr.dataset.qty || 1);
-        total += value;
-        bestTd.textContent = tix(value);
-        bestTd.title = `${tr.dataset.qty} × ${tix(offers[0][1])} at ${offers[0][0] === 'dojo' ? 'Dojo' : 'Cardhoarder'}`;
-      } else {
-        bestTd.textContent = '—';
+      tr._offers = tr._offers || {};
+      tr._offers.dojo = djRow ? djRow.buy : null;
+      tr._djUrl = djRow && djRow.url;
+      if (!tr._chFromExtension) {
+        if (hasExtension() && !ch.ok) chTd.textContent = '…';
+        else cell(chTd, chRow ? chRow.buy : null, ch);
+        tr._offers.cardhoarder = chRow ? chRow.buy : null;
       }
-      const links = tr.querySelector('[data-links]');
-      links.textContent = '';
-      if (djRow && djRow.url) links.append(link(djRow.url, 'Dojo ↗'), ' ');
-      if (chRow) links.append(link('https://www.cardhoarder.com/cards?cardname=' + encodeURIComponent('"' + group.dataset.name + '"'), 'Cardhoarder ↗'));
+      settleRow(tr, group.dataset.name);
     }
+    recomputeTotal();
   }
 
+  // Best of Dojo / Cardhoarder for one version, and the links
+  function settleRow(tr, name) {
+    const djTd = tr.querySelector('[data-vendor="dojo"]');
+    const chTd = tr.querySelector('[data-vendor="cardhoarder"]');
+    djTd.classList.remove('best-offer');
+    chTd.classList.remove('best-offer');
+    const o = tr._offers || {};
+    const offers = [['dojo', o.dojo, djTd], ['cardhoarder', o.cardhoarder, chTd]].filter((x) => typeof x[1] === 'number' && x[1] > 0);
+    const bestTd = tr.querySelector('[data-best]');
+    tr._best = 0;
+    if (offers.length) {
+      offers.sort((a, b) => b[1] - a[1]);
+      offers[0][2].classList.add('best-offer');
+      tr._best = offers[0][1] * Number(tr.dataset.qty || 1);
+      bestTd.textContent = tix(tr._best);
+      bestTd.title = `${tr.dataset.qty} × ${tix(offers[0][1])} at ${offers[0][0] === 'dojo' ? 'Dojo' : 'Cardhoarder'}`;
+    } else {
+      bestTd.textContent = '—';
+    }
+    const links = tr.querySelector('[data-links]');
+    links.textContent = '';
+    if (tr._djUrl) links.append(link(tr._djUrl, 'Dojo ↗'), ' ');
+    if (o.cardhoarder != null) links.append(link('https://www.cardhoarder.com/cards?cardname=' + encodeURIComponent('"' + name + '"'), 'Cardhoarder ↗'));
+  }
+
+  function recomputeTotal() {
+    let total = 0;
+    for (const tr of document.querySelectorAll('.sell-version')) total += tr._best || 0;
+    if (totalCell) totalCell.textContent = tix(total);
+  }
+
+  // ---- Cardhoarder through the browser extension
+  function fillCardhoarder(name, result) {
+    const group = groups.find((g) => g.dataset.name === name);
+    if (!group) return;
+    for (const tr of group.querySelectorAll('.sell-version')) {
+      const td = tr.querySelector('[data-vendor="cardhoarder"]');
+      tr._chFromExtension = true;
+      tr._offers = tr._offers || {};
+      if (!result || !result.ok) {
+        td.textContent = '!';
+        td.title = (result && result.error) || 'no answer';
+        tr._offers.cardhoarder = null;
+      } else {
+        const row = result.rows.find((r) => String(r.mtgoId) === tr.dataset.mtgo);
+        td.textContent = tix(row ? row.buy : null);
+        td.title = row ? `Cardhoarder sells at ${tix(row.sell)}${row.stock != null ? ` · ${row.stock} in stock` : ''} (live, via your browser)` : 'Cardhoarder has no buy price for this version';
+        tr._offers.cardhoarder = row ? row.buy : null;
+      }
+      settleRow(tr, name);
+    }
+    recomputeTotal();
+  }
+
+  const extBox = document.getElementById('sell-extension');
+  let extDone = 0;
+  function showExtension() {
+    if (!extBox) return;
+    extBox.textContent = '';
+    if (!hasExtension()) {
+      extBox.append('Cardhoarder: live prices need the Vault browser extension (one-time setup, see extension/README.md in the repo).');
+      return;
+    }
+    const btn = document.createElement('button');
+    btn.className = 'btn small';
+    btn.type = 'button';
+    btn.textContent = extState === 'running' ? 'Loading Cardhoarder prices…' : 'Load Cardhoarder prices';
+    btn.disabled = extState === 'running';
+    btn.addEventListener('click', () => {
+      extState = 'running';
+      extDone = 0;
+      showExtension();
+      window.postMessage({ type: 'vault-cardhoarder-request', names: groups.map((g) => g.dataset.name) }, location.origin);
+    });
+    extBox.append(btn, ' ');
+    const note = document.createElement('span');
+    note.className = 'small muted';
+    note.textContent =
+      extState === 'running'
+        ? `${extDone} of ${groups.length} cards, via a Cardhoarder tab in this browser`
+        : extState
+          ? extState
+          : 'Looks each card up in a Cardhoarder tab in this browser, one at a time.';
+    extBox.append(note);
+  }
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window || ev.origin !== location.origin) return;
+    const m = ev.data || {};
+    if (m.type === 'vault-cardhoarder-ready') showExtension();
+    if (m.type === 'vault-cardhoarder-result') {
+      extDone++;
+      fillCardhoarder(m.name, m.result);
+      showExtension();
+    }
+    if (m.type === 'vault-cardhoarder-done') {
+      extState = m.error ? `Stopped: ${m.error}` : `Cardhoarder prices loaded ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+      showExtension();
+    }
+  });
+  setTimeout(showExtension, 300);
+
   function report() {
-    const parts = [`Dojo/Cardhoarder: ${done} of ${groups.length} cards`, `GoatBots: ${gbDone} of ${groups.length}${gbError ? ` (${gbError})` : ''}`];
+    const parts = [`Dojo: ${done} of ${groups.length} cards`, `GoatBots: ${gbDone} of ${groups.length}${gbError ? ` (${gbError})` : ''}`];
     for (const [v, set] of Object.entries(problems)) if (set.size) parts.push(`${v === 'dojo' ? 'Dojo' : 'Cardhoarder'}: ${[...set].join('; ')}`);
     status.textContent = parts.join(' · ');
-    if (totalCell) totalCell.textContent = tix(total);
+    recomputeTotal();
   }
 
   const queue = groups.slice();
