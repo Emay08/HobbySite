@@ -11,6 +11,7 @@
  */
 const { parse } = require('csv-parse/sync');
 const { CsvError } = require('./csv');
+const { dropCoveredByGoatbots } = require('./mtgoTrades');
 
 const REQUIRED = ['timestamp', 'bot', 'method', 'itemid', 'name', 'quantity', 'price'];
 const TZ = process.env.DISPLAY_TIMEZONE || 'America/Vancouver';
@@ -119,6 +120,8 @@ async function importGoatbotsHistory(db, parsed, { filename = '' } = {}) {
       return { updateOne: { filter: { _id: `${i.tradeId}|${i.method}|${i.mtgoId}` }, update: { $setOnInsert: doc }, upsert: true } };
     });
   const itemRes = itemOps.length ? await itemsColl.bulkWrite(itemOps, { ordered: false }) : { upsertedCount: 0 };
+
+  await dropCoveredByGoatbots(db, parsed.trades); // now stored with exact prices
 
   await Promise.all([
     tradesColl.createIndex({ at: -1 }),

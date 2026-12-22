@@ -335,6 +335,65 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.match(await html('/mtgo/trades'), /Dismissed 1 unconfirmed change\./);
   });
 
+  await t.test('trades from the MTGO reader explain collection changes and give way to GoatBots', async () => {
+    const auth = { authorization: `Bearer ${SYNC_TOKEN}` };
+    const send = async (trade, headers = auth) => {
+      const r = await fetch(`${BASE}/api/sync/trades`, { method: 'POST', body: JSON.stringify(trade), headers: { ...headers, 'content-type': 'application/json' } });
+      return [r.status, await r.json()];
+    };
+    const stored = async () => (await (await fetch(`${BASE}/api/sync/collection`, { headers: auth })).json()).cards;
+    const sync = async (ragavans, forces) => {
+      const row = (name, qty, id, foil) => `"${name}",${qty},${id},Mythic,S,1,${foil},No,0\r\n`;
+      const body = 'Card Name,Quantity,ID #,Rarity,Set,Collector #,Premium,Sideboarded,Annotation\r\n' + row('Ragavan, Nimble Pilferer', ragavans, 90543, 'Yes') + row('Force of Will', forces, 50000, 'No');
+      const r = await fetch(`${BASE}/api/sync/collection`, { method: 'POST', body, headers: { ...auth, 'content-type': 'text/csv' } });
+      return (await r.json()).pending;
+    };
+    const trade = (token, items) => ({ token, partner: 'GoatBots7', secondsAgo: 0, items });
+    const ragavan = { method: 'get', mtgoId: '90543', name: 'Ragavan, Nimble Pilferer', set: 'mh2', rarity: 'Mythic', foil: true, qty: 3 };
+    const tickets = { method: 'give', mtgoId: '1', name: 'Event Ticket', set: '', rarity: '', foil: false, qty: 136 };
+    const ponder = { method: 'give', mtgoId: '77777', name: 'Ponder', set: 'LRW', rarity: 'Common', foil: false, qty: 1 };
+    const first = trade('11111111-2222-3333-4444-555555555555', [ragavan, tickets]);
+
+    assert.strictEqual((await fetch(`${BASE}/api/sync/collection`)).status, 401);
+    assert.strictEqual((await send(first, {}))[0], 401);
+    assert.strictEqual((await send(trade('nope', [ragavan])))[0], 400);
+    assert.strictEqual((await send(trade(first.token, [{ ...ragavan, qty: 0 }])))[0], 400);
+    assert.deepStrictEqual(await stored(), { 90543: 1, 50000: 1 });
+
+    // Trade first, then the collection it changed: nothing left to confirm
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepStrictEqual(await send(first), [200, { recorded: true, pendingResolved: 0 }]);
+    assert.deepStrictEqual(await send(first), [200, { recorded: false, pendingResolved: 0 }]);
+    assert.deepStrictEqual(await sync(4, 1), { created: 1, checked: 1, resolved: 1 });
+    assert.deepStrictEqual(await stored(), { 90543: 4, 50000: 1 });
+    assert.strictEqual(await db.collection('trades').countDocuments({ source: 'mtgo' }), 1);
+
+    // Collection first (the site was unreachable when the trade finished): resolved when it arrives
+    const sold = { ...trade('66666666-2222-3333-4444-555555555555', [ponder]), secondsAgo: 0.2 };
+    await db.collection('collection').insertOne({ _id: '77777', mtgoId: '77777', name: 'Ponder', set: 'LRW', foil: false, qty: 1 });
+    await new Promise((r) => setTimeout(r, 400));
+    assert.strictEqual((await sync(4, 1)).resolved, 0);
+    assert.deepStrictEqual(await send(sold), [200, { recorded: true, pendingResolved: 1 }]);
+
+    const page = await html('/mtgo/trades');
+    assert.match(page, /GoatBots7/);
+    assert.match(page, /136 Event Tickets/);
+    assert.doesNotMatch(page, /@ null/);
+    const card = await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer'));
+    assert.match(card, /Recorded from MTGO: 136 tickets given for the whole trade/);
+
+    // GoatBots' own record of the first trade replaces it, prices included; the other one stays
+    const fd = new FormData();
+    const hdr = 'timestamp,time_cet,bot,get_value,give_value,credits_before,credits_after,method,itemID,name,cardset,rarity,foil,quantity,price\n';
+    fd.append('file', new Blob([hdr + `${Math.floor(Date.now() / 1000) - 60},"x",GoatBots7,135.75,136,0,0.25,get,90543,"Ragavan, Nimble Pilferer",MH2,Mythic,1,3,45.25\n`], { type: 'text/csv' }), 'h.csv');
+    await req('/mtgo/trades/upload', { method: 'POST', body: fd, headers: { accept: 'application/json' } });
+    assert.deepStrictEqual((await db.collection('gb_trades').find({ source: 'mtgo' }).toArray()).map((x) => x.items[0].mtgoId), ['77777']);
+    const log = await db.collection('trades').find({ counterparty: 'GoatBots7', mtgoId: '90543' }).toArray();
+    assert.deepStrictEqual(log.map((x) => [x.source, x.price]), [['goatbots', 45.25]]);
+    // and a trade GoatBots already covers isn't recorded again
+    assert.strictEqual((await send({ ...first, token: '77777777-2222-3333-4444-555555555555' }))[1].recorded, false);
+  });
+
   await t.test('other pages still render', async () => {
     assert.match(await html('/mtgo'), /Your lists/);
 

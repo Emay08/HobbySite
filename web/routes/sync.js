@@ -2,12 +2,14 @@ const crypto = require('crypto');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { importCollection } = require('../lib/collectionImport');
+const { recordMtgoTrade } = require('../lib/mtgoTrades');
 const { getDb } = require('../lib/db');
 
 /**
  * For the MTGO reader on the home PC, with a key instead of a login. Off unless
  * COLLECTION_SYNC_TOKEN is set. The key can replace the collection (the same CSV as the Update
- * page) and read the stored GoatBots prices. It can't read anything else or sign in.
+ * page), add completed trades, and read the stored quantities and GoatBots prices. It can't
+ * read anything else or sign in.
  */
 const router = express.Router();
 const digest = (s) => crypto.createHash('sha256').update(String(s)).digest();
@@ -38,6 +40,29 @@ router.post('/collection', failedAttempts, requireSyncToken, express.text({ type
     if (e.expose) return res.status(e.status || 400).json({ error: e.message });
     console.error('Collection sync failed:', e);
     res.status(500).json({ error: 'The site could not store the collection. See its log.' });
+  }
+});
+
+// What is stored now, so the reader only sends the collection when it changed:
+// { cards: { MTGO ID: quantity } }
+router.get('/collection', failedAttempts, requireSyncToken, async (req, res) => {
+  try {
+    const docs = await getDb().collection('collection').find({ mtgoId: { $ne: null } }, { projection: { mtgoId: 1, qty: 1 } }).toArray();
+    res.json({ cards: Object.fromEntries(docs.map((d) => [d.mtgoId, d.qty])) });
+  } catch (e) {
+    console.error('Reading the collection for the MTGO reader failed:', e);
+    res.status(500).json({ error: 'The site could not read its collection. See its log.' });
+  }
+});
+
+// One completed trade: { token, partner, secondsAgo, items: [{ method, mtgoId, name, set, rarity, foil, qty }] }
+router.post('/trades', failedAttempts, requireSyncToken, express.json({ limit: '500kb' }), async (req, res) => {
+  try {
+    res.json(await recordMtgoTrade(getDb(), req.body));
+  } catch (e) {
+    if (e.expose) return res.status(e.status || 400).json({ error: e.message });
+    console.error('Recording a trade from the MTGO reader failed:', e);
+    res.status(500).json({ error: 'The site could not store the trade. See its log.' });
   }
 });
 

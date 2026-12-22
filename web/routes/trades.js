@@ -27,7 +27,7 @@ router.get('/trades', async (req, res, next) => {
         ])
         .toArray(),
       db.collection('trade_imports').find().sort({ importedAt: -1 }).limit(8).toArray(),
-      db.collection('trades').countDocuments({ source: { $nin: ['goatbots', 'sheet'] } }),
+      db.collection('trades').countDocuments({ source: { $nin: ['goatbots', 'sheet', 'mtgo'] } }),
       db.collection('trades').countDocuments({ source: 'sheet' }),
       db.collection('pending_changes').find(pendingFilter).sort({ windowEnd: -1, name: 1 }).limit(300).toArray(),
       db.collection('pending_changes').countDocuments(pendingFilter),

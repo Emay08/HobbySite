@@ -8,7 +8,7 @@
   <div>
     <p class="eyebrow">MTGO</p>
     <h1>Trades</h1>
-    <p class="muted small lede">Your GoatBots trade history. Upload each download as often as you like — trades already stored are skipped. Collection changes that no trade explains wait under <em>Unconfirmed</em> until a later import matches them, or you fill them in.</p>
+    <p class="muted small lede">Your GoatBots trade history, plus trades the MTGO reader saw complete. Upload each GoatBots download as often as you like — trades already stored are skipped, and it fills in the prices of trades the reader recorded. Collection changes that no trade explains wait under <em>Unconfirmed</em> until a later import matches them, or you fill them in.</p>
   </div>
   <% if (totals) { %>
   <div class="stat-inline"><span class="pill"><%= fmt.int(totals.n) %> trades</span><span class="pill"><%= fmt.date(totals.first) %> – <%= fmt.date(totals.last) %></span></div>
@@ -35,7 +35,7 @@
         <tr><td>Manual entries</td><td class="num"><%= fmt.int(manual) %></td></tr>
         <% if (sheetCount) { %><tr><td><a href="/mtgo/import">Spreadsheet entries</a></td><td class="num"><%= fmt.int(sheetCount) %></td></tr><% } %>
       </tbody></table>
-      <p class="small muted">Values are GoatBots' prices at the time of each trade, tickets included.</p>
+      <p class="small muted">Values are GoatBots' prices at the time of each trade, tickets included. Trades recorded from MTGO have no value until a GoatBots history covers them.</p>
     </div>
     <% } %>
     <div class="card">
@@ -100,7 +100,7 @@
   <p class="small muted"><%= fmt.int(total) %> trades</p>
   <div class="table-scroll">
   <table class="table trades-table">
-    <thead><tr><th>When</th><th>Bot</th><th>You got</th><th>You gave</th><th class="num">Value got / gave</th><th class="num">Credit</th></tr></thead>
+    <thead><tr><th>When</th><th>With</th><th>You got</th><th>You gave</th><th class="num">Value got / gave</th><th class="num">Credit</th></tr></thead>
     <tbody>
     <% for (const t of trades) { const got = t.items.filter((i) => i.method === 'get'), gave = t.items.filter((i) => i.method === 'give'); %>
       <tr>
@@ -109,7 +109,7 @@
         <% for (const side of [got, gave]) { %>
           <td class="small">
             <% for (const i of itemList(side)) { %>
-              <div><%= i.qty %>× <a class="cardlink" href="<%= fmt.cardUrl(i.name) %>"><%= i.name %></a> <span class="setcode"><%= i.set %></span><%= i.foil ? ' ✦' : '' %> <span class="muted">@ <%= i.price %></span></div>
+              <div><%= i.qty %>× <a class="cardlink" href="<%= fmt.cardUrl(i.name) %>"><%= i.name %></a> <span class="setcode"><%= i.set %></span><%= i.foil ? ' ✦' : '' %> <% if (i.price != null) { %><span class="muted">@ <%= i.price %></span><% } %></div>
             <% } %>
             <% if (tickets(side)) { %><div class="muted"><%= tickets(side) %> Event Ticket<%= tickets(side) === 1 ? '' : 's' %></div><% } %>
           </td>
