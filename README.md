@@ -86,6 +86,8 @@ At the bottom of the collection page: every trade dated in the last 28 days, or 
 ### Updating your collection
 MTGO client → **Collection** → select all cards in your full collection → right-click → **Export** → **CSV**. Drag the file onto **MTGO → Update**. Each upload replaces the stored collection and shows what was added/removed. Headers are matched loosely, so exports from other tools that have *name* + *quantity* columns also work (cards without an MTGO ID won't get prices, though).
 
+**Without the export:** the MTGO reader (`C:\MTGO` on hobbymini) reads the collection from the running client and sends it to `POST /api/sync/collection` as the same CSV, with a key instead of a login. Set `COLLECTION_SYNC_TOKEN` on the App Service to the key `mtgo-reader setup` prints; without it the address is off. The key can only replace the collection. A sync with under half the versions stored now is refused, so a partial read can't wipe the collection.
+
 Only drop the MTGO export here: a GoatBots trade history is refused (it would otherwise be read as a collection of the cards in your trades). If the stored collection is ever wrong, tick **Start fresh** before uploading: the upload becomes the new starting point, recorded collection changes are cleared and open unconfirmed buys/sells are dismissed, instead of thousands of bogus changes being measured against the wrong collection.
 
 MTGO's own CSV export isn't quite valid CSV: after a card name with an accented letter (Márton Stromgald, Nazgûl…) it drops the line break, and quotes inside names aren't escaped (`"Henzie "Toolbox" Torre"`). The upload reads MTGO exports record by record to cope with both, and counts sideboarded copies too.
@@ -361,6 +363,7 @@ Logs: App Service → *Log stream*; Function App → *Monitor* / *Log stream*.
 | `DISPLAY_TIMEZONE` | no | default `America/Vancouver` |
 | `WATCH_ALERT_PCT` | no | default alert % shown on the short-term list; keep in step with the functions setting |
 | `VENDOR_LIVE_DISABLED` | no | `1` turns off live Cardhoarder / Dojo lookups on card pages |
+| `COLLECTION_SYNC_TOKEN` | no | key for the MTGO reader's collection sync, at least 32 characters (see *Updating your collection*) |
 | `PUBLIC_HOST` / `PROXY_SECRET` | no | custom domain through the Cloudflare Worker (see *Your own domain*) |
 | `SCRYFALL_DISABLED` | no | `1` stops Scryfall lookups (used by the tests) |
 

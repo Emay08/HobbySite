@@ -1,9 +1,8 @@
 const express = require('express');
 const multer = require('multer');
 const { getDb } = require('../lib/db');
-const { parseCollectionCsv } = require('../lib/csv');
+const { importCollection } = require('../lib/collectionImport');
 const col = require('../lib/collection');
-const search = require('../lib/search');
 
 const router = express.Router();
 
@@ -115,29 +114,7 @@ router.post('/upload', (req, res, next) => {
     }
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
     try {
-      const { cards, warnings, rowCount } = parseCollectionCsv(req.file.buffer);
-      if (cards.length === 0) return res.status(400).json({ error: 'No cards found in that file.' });
-      const diff = await col.replaceCollection(cards, { filename: req.file.originalname, fresh: req.body && req.body.fresh === '1' });
-      search.invalidate();
-      const summary = await col.getSummary();
-      res.json({
-        ok: true,
-        rowCount,
-        uniqueCards: cards.length,
-        totalCards: cards.reduce((s, c) => s + c.qty, 0),
-        totalValue: summary.totalValue,
-        unpriced: summary.unpriced,
-        warnings: warnings.slice(0, 20),
-        diff: {
-          added: diff.added.length,
-          removed: diff.removed.length,
-          changed: diff.changed.length,
-          sampleAdded: diff.added.slice(0, 10),
-          sampleRemoved: diff.removed.slice(0, 10),
-        },
-        pending: diff.pending,
-        fresh: diff.fresh || null,
-      });
+      res.json(await importCollection(req.file.buffer, { filename: req.file.originalname, fresh: req.body && req.body.fresh === '1' }));
     } catch (e) {
       if (e.expose) return res.status(e.status || 400).json({ error: e.message });
       console.error('Upload failed:', e);

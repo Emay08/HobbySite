@@ -23,6 +23,7 @@ const { router: cardRoutes } = require('./routes/card');
 const { router: tradeRoutes } = require('./routes/trades');
 const { router: historyRoutes } = require('./routes/history');
 const { router: importRoutes } = require('./routes/import');
+const { router: syncRoutes } = require('./routes/sync');
 const { router: showOrderRoutes } = require('./routes/showorder');
 const { router: swgRoutes } = require('./routes/swg');
 const { router: adminRoutes } = require('./routes/admin');
@@ -61,6 +62,8 @@ async function main() {
       },
     })
   );
+  // Before the body parsers and sessions: it checks its own key and parses its own body.
+  app.use('/api/sync', syncRoutes);
   // Small form bodies everywhere; the spreadsheet import's review form parses its own
   // (larger) body after the login check.
   const smallForms = express.urlencoded({ extended: false, limit: '20kb' });

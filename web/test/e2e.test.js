@@ -11,6 +11,7 @@ const URI = process.env.TEST_MONGODB_URI;
 const DB = 'mtgo_e2e_test';
 const PORT = 3999;
 const BASE = `http://127.0.0.1:${PORT}`;
+const SYNC_TOKEN = 'e2e-sync-token-0123456789abcdefghij';
 
 const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
@@ -50,6 +51,7 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
       NODE_ENV: 'test',
       VENDOR_LIVE_DISABLED: '1',
       SCRYFALL_DISABLED: '1',
+      COLLECTION_SYNC_TOKEN: SYNC_TOKEN,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -102,6 +104,31 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.strictEqual(r.status, 200, JSON.stringify(j));
     assert.strictEqual(j.uniqueCards, 3);
     assert.strictEqual(Math.round(j.totalValue * 100) / 100, 60 * 2 + 12.1 + 10);
+  });
+
+  await t.test('collection sync from the MTGO reader', async () => {
+    const header = 'Card Name,Quantity,ID #,Rarity,Set,Collector #,Premium,Sideboarded,Annotation\r\n';
+    const ragavan = '"Ragavan, Nimble Pilferer",2,90543,Mythic,MH2,138,Yes,No,0\r\n';
+    const tickets = '"Event Tickets",10,1,,,,No,No,0\r\n';
+    const force = '"Force of Will",1,50000,Mythic,EMA,49,No,No,0\r\n';
+    // no cookie: the key is all the reader has
+    const sync = (body, token = SYNC_TOKEN, type = 'text/csv; charset=utf-8') =>
+      fetch(`${BASE}/api/sync/collection`, { method: 'POST', body, headers: { authorization: `Bearer ${token}`, 'content-type': type } });
+
+    assert.strictEqual((await sync(header + ragavan, 'wrong')).status, 401);
+    assert.strictEqual((await fetch(`${BASE}/api/sync/collection`, { method: 'POST', body: header + ragavan })).status, 401);
+    assert.strictEqual((await sync(header + ragavan, SYNC_TOKEN, 'application/json')).status, 400);
+
+    const same = await sync(header + ragavan + force + tickets);
+    const j = await same.json();
+    assert.strictEqual(same.status, 200, JSON.stringify(j));
+    assert.deepStrictEqual([j.uniqueCards, j.diff.added, j.diff.removed, j.diff.changed], [3, 0, 0, 0]);
+    assert.strictEqual((await db.collection('uploads').findOne({ filename: 'MTGO reader' })).totalCards, 13);
+
+    const partial = await sync(header + ragavan);
+    assert.strictEqual(partial.status, 409);
+    assert.match((await partial.json()).error, /Nothing was changed/);
+    assert.strictEqual(await db.collection('collection').countDocuments(), 3);
   });
 
   await t.test('card search API', async () => {
