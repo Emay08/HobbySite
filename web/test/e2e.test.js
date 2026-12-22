@@ -131,6 +131,15 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.strictEqual(await db.collection('collection').countDocuments(), 3);
   });
 
+  await t.test('stored prices for the MTGO reader', async () => {
+    const prices = (token) => fetch(`${BASE}/api/sync/prices`, { headers: { authorization: `Bearer ${token}` } });
+    assert.strictEqual((await prices('wrong')).status, 401);
+    await db.collection('meta').insertOne({ _id: 'priceSync', updatedAt: new Date('2026-01-02T10:20:00Z') });
+    const j = await (await prices(SYNC_TOKEN)).json();
+    await db.collection('meta').deleteOne({ _id: 'priceSync' });
+    assert.deepStrictEqual(j, { updatedAt: '2026-01-02T10:20:00.000Z', prices: { 90542: 41.5, 90543: 60, 99001: 30, 50000: 12.1 } });
+  });
+
   await t.test('card search API', async () => {
     const all = await (await req('/mtgo/api/cards?q=raga')).json();
     assert.strictEqual(all.length, 3);

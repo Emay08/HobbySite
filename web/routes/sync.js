@@ -2,11 +2,12 @@ const crypto = require('crypto');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { importCollection } = require('../lib/collectionImport');
+const { getDb } = require('../lib/db');
 
 /**
- * Collection sync from the MTGO reader on the home PC: the same CSV as the Update page, sent
- * with a key instead of a login. Off unless COLLECTION_SYNC_TOKEN is set. The key can only
- * replace the collection; it can't read anything or sign in.
+ * For the MTGO reader on the home PC, with a key instead of a login. Off unless
+ * COLLECTION_SYNC_TOKEN is set. The key can replace the collection (the same CSV as the Update
+ * page) and read the stored GoatBots prices. It can't read anything else or sign in.
  */
 const router = express.Router();
 const digest = (s) => crypto.createHash('sha256').update(String(s)).digest();
@@ -37,6 +38,21 @@ router.post('/collection', failedAttempts, requireSyncToken, express.text({ type
     if (e.expose) return res.status(e.status || 400).json({ error: e.message });
     console.error('Collection sync failed:', e);
     res.status(500).json({ error: 'The site could not store the collection. See its log.' });
+  }
+});
+
+// Last night's prices, for pricing the trade window: { updatedAt, prices: { MTGO ID: tix } }
+router.get('/prices', failedAttempts, requireSyncToken, async (req, res) => {
+  try {
+    const db = getDb();
+    const [docs, meta] = await Promise.all([
+      db.collection('prices').find({}, { projection: { price: 1 } }).toArray(),
+      db.collection('meta').findOne({ _id: 'priceSync' }),
+    ]);
+    res.json({ updatedAt: (meta && meta.updatedAt) || null, prices: Object.fromEntries(docs.map((d) => [d._id, d.price])) });
+  } catch (e) {
+    console.error('Reading prices for the MTGO reader failed:', e);
+    res.status(500).json({ error: 'The site could not read its prices. See its log.' });
   }
 });
 
