@@ -272,6 +272,7 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     assert.deepEqual([old.status, old.headers.get('location')], [301, '/mtgo/chest#mine']);
     // a card added this update that you own: marked new, with its price chart since the update
     await db.collection('collection').insertOne({ _id: '70000', mtgoId: '70000', name: 'Mox Opal', set: 'SOM', foil: false, qty: 2 });
+    await db.collection('prices').updateOne({ _id: '70000' }, { $set: { price: 13 } }, { upsert: true });
     {
       const p1 = await html('/mtgo/chest');
       const mox = p1.slice(p1.indexOf('<tbody class="sell-group" data-name="Mox Opal">'));
