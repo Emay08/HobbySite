@@ -254,26 +254,32 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     await db.collection('prices').updateOne({ _id: '80001' }, { $set: { price: 4.5 } }, { upsert: true });
     const page = await html('/mtgo/chest');
     assert.match(page, /Current Treasure Chest/);
-    // Your versions: the VMA copies you own, not the UMA one in the chest
-    assert.match(page, /Your versions<\/th>/);
-    assert.match(page, /class="num small owned-versions">\s*<div[^>]*>4\.50 tix <span class="setcode">VMA<\/span> <span class="muted">×3<\/span>/);
+    // one row per version you own (the VMA copies, not the UMA one in the chest), with live buy cells
+    assert.match(page, /<tbody class="sell-group" data-name="Ancient Tomb">/);
+    assert.match(page, /data-mtgo="80001" data-set="VMA" data-foil="0" data-collector="" data-qty="3"/);
+    assert.match(page, /<span class="setcode">VMA<\/span> <span class="muted">×3<\/span><br><span class="muted">4\.50 tix last night<\/span>/);
+    assert.match(page, /data-vendor="goatbots" data-nightly="4\.5">…<\/td>\s*<td class="num" data-vendor="dojo">…<\/td>\s*<td class="num" data-vendor="cardhoarder">…<\/td>/);
+    assert.match(page, /id="sell-total"/);
+    assert.match(page, /\/static\/sell\.js/);
+    assert.match(page, /<body class="wide">/);
     // every curated card now, with new markers, and what this update removed
     assert.match(page, /In the curated tables now <span class="muted small">\(2\)<\/span>/); // the set booster is left out
     assert.match(page, /★<\/span><a href="\/mtgo\/card\/Ancient%20Tomb">Ancient Tomb<\/a>/);
     assert.match(page, /Mox Opal<\/a> <span class="new-badge">new<\/span>/);
     assert.match(page, /Removed this update <span class="muted small">\(1\)<\/span>[\s\S]*Grim Monolith/);
-    // Sell page: your owned versions of cards this update added (Mox Opal), not the ones already there
-    assert.match(page, /href="\/mtgo\/chest\/sell"/);
+    // the old sell page now points at the chest page, whose main table has its columns
+    const old = await req('/mtgo/chest/sell');
+    assert.deepEqual([old.status, old.headers.get('location')], [301, '/mtgo/chest#mine']);
+    // a card added this update that you own: marked new, with its price chart since the update
     await db.collection('collection').insertOne({ _id: '70000', mtgoId: '70000', name: 'Mox Opal', set: 'SOM', foil: false, qty: 2 });
-    const sellPage = await html('/mtgo/chest/sell');
-    assert.match(sellPage, /Sell after the chest update/);
-    assert.match(sellPage, /<tbody class="sell-group" data-name="Mox Opal">/);
-    assert.match(sellPage, /added as <span class="setcode">SOM<\/span> Retro Frame/);
-    assert.match(sellPage, /data-mtgo="70000" data-set="SOM" data-foil="0" data-collector="[^"]*" data-qty="2"/);
-    assert.match(sellPage, /goatbots\.com\/card\/mox-opal/);
-    assert.doesNotMatch(sellPage, /data-name="Ancient Tomb"/); // in the chest before this update
-    assert.match(sellPage, /\/static\/sell\.js/);
-    assert.match(sellPage, /data-vendor="goatbots" data-nightly="[^"]*">…<\/td>/);
+    {
+      const p1 = await html('/mtgo/chest');
+      const mox = p1.slice(p1.indexOf('<tbody class="sell-group" data-name="Mox Opal">'));
+      assert.ok(mox.length > 50, 'Mox Opal has its own rows');
+      assert.match(mox, /<strong>Mox Opal<\/strong><\/a>\s*<span class="new-badge">new<\/span>/);
+      assert.match(mox.slice(0, 3000), /class="mini-spark (up|down)"/); // 10 → 12 → today
+      assert.match(mox, /data-mtgo="70000" data-set="SOM" data-foil="0" data-collector="[^"]*" data-qty="2"/);
+    }
     assert.match(page, /mtgo-treasure-chest-info/);
     assert.match(page, /Mar 4, 2026/); // recorded = when the snapshot was taken (4 p.m. Vancouver), not the page date
     assert.match(page, /New in CURATED SLOT/);
@@ -282,8 +288,9 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     assert.match(page, /12\.00 tix/); // latest average
     assert.match(page, /Ancient Tomb/);
     assert.match(page, /↘ sold/);
-    // columns: Card, Price, Change, Low, You own, Watch lists, In the chest
-    assert.match(page, /<th>Card<\/th>\s*<th class="num">Price<\/th>\s*<th class="num"[^>]*>Change<\/th>\s*<th class="num"[^>]*>Low<\/th>/);
+    // columns: Card, Since the update (price + chart), Your copies, three buy prices, best, Watch lists, In the chest
+    assert.match(page, /<th>Card<\/th>\s*<th[^>]*>Since the update<\/th>\s*<th>Your copies<\/th>\s*<th[^>]*>GoatBots/);
+    assert.doesNotMatch(page, />Change<\/th>|>Low<\/th>/);
     assert.doesNotMatch(page, /first check by the watcher/);
     assert.match(page, /short-term/);
     // a printing GoatBots only started listing at the update is left out of the graph

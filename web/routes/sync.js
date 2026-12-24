@@ -55,7 +55,8 @@ router.get('/collection', failedAttempts, requireSyncToken, async (req, res) => 
   }
 });
 
-// One completed trade: { token, partner, secondsAgo, items: [{ method, mtgoId, name, set, rarity, foil, qty }] }
+// One completed trade: { token, partner, secondsAgo, items: [{ method, mtgoId, name, set, rarity, foil, qty, price }],
+// getValue, giveValue, creditsBefore, creditsAfter }. The amounts are null when the bot's chat didn't give them.
 router.post('/trades', failedAttempts, requireSyncToken, express.json({ limit: '500kb' }), async (req, res) => {
   try {
     res.json(await recordMtgoTrade(getDb(), req.body));

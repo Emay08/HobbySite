@@ -2,7 +2,6 @@ const express = require('express');
 const { getDb } = require('../lib/db');
 const tc = require('../lib/tcHistory');
 const chest = require('../lib/chest');
-const vendors = require('../lib/vendors');
 
 const router = express.Router();
 
@@ -44,21 +43,15 @@ router.get('/chest', async (req, res, next) => {
     const c = await chest.currentChest(db);
     const flash = req.session.flash || null;
     delete req.session.flash;
-    res.render('mtgo/chest', { title: 'Treasure Chest', c, officialUrl: chest.OFFICIAL_URL, flash });
+    res.render('mtgo/chest', { title: 'Treasure Chest', c, officialUrl: chest.OFFICIAL_URL, flash, bodyClass: 'wide' });
   } catch (err) {
     next(err);
   }
 });
 
 // Where to sell your cards that the latest update added to the chest
-router.get('/chest/sell', async (req, res, next) => {
-  try {
-    const s = await chest.sellList(getDb());
-    res.render('mtgo/chest-sell', { title: 'Sell after the chest update', s, goatbotsUrl: vendors.goatbotsUrl });
-  } catch (err) {
-    next(err);
-  }
-});
+// The sell page's columns now live in the chest page's main table
+router.get('/chest/sell', (req, res) => res.redirect(301, '/mtgo/chest#mine'));
 
 router.post('/tc/rebuild', async (req, res, next) => {
   try {

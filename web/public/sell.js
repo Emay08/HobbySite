@@ -1,4 +1,4 @@
-// Sell page: fills in live Dojo and Cardhoarder buy prices, a couple of cards at a time
+// Chest page (your cards in the chest): fills in live GoatBots, Dojo and Cardhoarder buy prices, a couple of cards at a time
 // so neither bot gets a burst of requests, and highlights the better offer.
 (function () {
   const groups = Array.from(document.querySelectorAll('.sell-group'));
@@ -90,9 +90,11 @@
       bestTd.textContent = '—';
     }
     const links = tr.querySelector('[data-links]');
-    links.textContent = '';
-    if (tr._djUrl) links.append(link(tr._djUrl, 'Dojo ↗'), ' ');
-    if (o.cardhoarder != null) links.append(link('https://www.cardhoarder.com/cards?cardname=' + encodeURIComponent('"' + name + '"'), 'Cardhoarder ↗'));
+    if (links) {
+      links.textContent = '';
+      if (tr._djUrl) links.append(link(tr._djUrl, 'Dojo ↗'), ' ');
+      if (o.cardhoarder != null) links.append(link('https://www.cardhoarder.com/cards?cardname=' + encodeURIComponent('"' + name + '"'), 'Cardhoarder ↗'));
+    }
   }
 
   function recomputeTotal() {

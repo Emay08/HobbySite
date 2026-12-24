@@ -7,7 +7,7 @@
   <div>
     <p class="eyebrow">MTGO · Treasure Chest</p>
     <h1>Current Treasure Chest</h1>
-    <p class="small"><a href="<%= officialUrl %>" target="_blank" rel="noopener">Official Treasure Chest page ↗</a> · <a href="/mtgo/tc">Update history</a> · <a href="/mtgo/chest/sell"><strong>Where to sell your added cards →</strong></a></p>
+    <p class="small"><a href="<%= officialUrl %>" target="_blank" rel="noopener">Official Treasure Chest page ↗</a> · <a href="/mtgo/tc">Update history</a></p>
   </div>
 </div>
 <%- include('../partials/flash') %>
@@ -100,47 +100,67 @@
 <div class="card" id="mine">
   <div class="section-head">
     <h3>Your cards in the chest <span class="muted small">(<%= c.mine.length %>)</span></h3>
-    <span class="small muted">owned or on a watch list · any curated table · matched by name · most expensive first<% if (c.gbFetchedAt) { %> · ✓ = version confirmed by GoatBots (list read <%= fmt.ago(c.gbFetchedAt) %>)<% } %></span>
+    <span class="small muted">owned or on a watch list · any curated table · matched by name · most expensive first · <span class="new-badge">new</span> = added this update<% if (c.gbFetchedAt) { %> · ✓ = version confirmed by GoatBots<% } %></span>
   </div>
   <% if (!c.mine.length) { %>
     <p class="muted small">None of your cards or watched cards are in a curated table right now.</p>
   <% } else { %>
+  <p class="small muted">
+    Each version you own has its own row with live buy prices: what each bot would pay you now.
+    <strong>GoatBots</strong> is shown exactly as their site draws it (pictures, so the site doesn't read it: you do), loading one card every 3 seconds as they ask.
+    <strong>Dojo</strong> and <strong>Cardhoarder</strong> are numbers, so the better of those two is highlighted and totalled. Cardhoarder comes through the Vault extension in your browser.
+  </p>
+  <p class="small" id="sell-status" aria-live="polite">Loading live prices…</p>
+  <p class="small" id="sell-extension"></p>
   <div class="table-scroll">
-  <table class="table compact">
+  <table class="table compact chest-mine sell-table">
     <thead><tr>
       <th>Card</th>
-      <th class="num">Price</th>
-      <th class="num" title="Compared with the first price recorded since the update (for now, prices are only recorded from Nov 20)">Change</th>
-      <th class="num" title="Lowest price recorded since the update">Low</th>
-      <th class="num">You own</th>
-      <th class="num" title="Today's GoatBots price of each version you own (often not the version in the chest)">Your versions</th>
+      <th title="Price of the card's most expensive chest version since the update was recorded">Since the update</th>
+      <th>Your copies</th>
+      <th class="num" title="GoatBots' live buy price, as GoatBots draws it">GoatBots<br><span class="muted small">buys at</span></th>
+      <th class="num">Dojo<br><span class="muted small">buys at</span></th>
+      <th class="num">Cardhoarder<br><span class="muted small">buys at</span></th>
+      <th class="num">Your copies<br><span class="muted small">best of Dojo / CH</span></th>
       <th>Watch lists</th>
       <th>In the chest</th>
     </tr></thead>
-    <tbody>
-    <% for (const m of c.mine) { const v0 = m.versions.find((v) => v.mtgoId); %>
-      <tr>
-        <td>
+    <% for (const m of c.mine) {
+         const v0 = m.versions.find((v) => v.mtgoId);
+         const own = m.ownedVersions.length ? m.ownedVersions : [null];
+         const span = own.length; %>
+    <tbody class="<%= m.ownedVersions.length ? 'sell-group' : '' %>" data-name="<%= m.name %>">
+      <% own.forEach((o, i) => { %>
+      <tr class="<%= o ? 'sell-version' : '' %> <%= i === 0 ? 'card-first' : '' %>" <% if (o) { %>data-mtgo="<%= o.mtgoId %>" data-set="<%= o.set %>" data-foil="<%= o.foil ? 1 : 0 %>" data-collector="<%= o.collector %>" data-qty="<%= o.qty %>"<% } %>>
+        <% if (i === 0) { %>
+        <td rowspan="<%= span %>">
           <a href="<%= fmt.cardUrl(m.name) %>" <% if (v0) { %>data-preview="<%= img(v0.mtgoId) %>"<% } %>><strong><%= m.name %></strong></a>
+          <% if (m.isNew) { %><span class="new-badge">new</span><% } %>
           <% if (m.sold) { %>
             <span class="sold-flag" title="<%= m.sold.qty ? `Sold ${m.sold.qty} since this update was recorded (last ${fmt.date(m.sold.last)})` : '' %><%= m.sold.qty && m.sold.unconfirmed ? '; ' : '' %><%= m.sold.unconfirmed ? `${m.sold.unconfirmed} fewer in your collection, not yet matched to a trade` : '' %>">↘ sold</span>
           <% } %>
         </td>
-        <td class="num"><%= fmt.tix(m.price) %></td>
-        <td class="num <%= m.change == null ? '' : m.change >= 0 ? 'up' : 'down' %>" <% if (m.basePrice != null) { %>title="<%= fmt.tix(m.basePrice) %> on <%= fmt.date(m.baseDate) %>"<% } %>><%= m.change == null ? '—' : pct(m.change) %></td>
-        <td class="num"><%= fmt.tix(m.low) %></td>
-        <td class="num"><%= m.owned ? fmt.int(m.owned) : '' %></td>
-        <td class="num small owned-versions">
-          <% for (const o of m.ownedVersions) { %>
-            <div data-preview="<%= img(o.mtgoId) %>"><%= fmt.tix(o.price) %> <span class="setcode"><%= o.set %></span><%= o.foil ? ' ✦' : '' %><% if (o.qty > 1) { %> <span class="muted">×<%= o.qty %></span><% } %></div>
-          <% } %>
+        <td rowspan="<%= span %>" class="since-cell" title="<% if (m.basePrice != null) { %><%= fmt.tix(m.basePrice) %> on <%= fmt.date(m.baseDate) %> → <%= fmt.tix(m.price) %> now · low <%= fmt.tix(m.low) %> · high <%= fmt.tix(m.high) %><% } %>">
+          <div class="since-top"><strong><%= fmt.tix(m.price) %></strong> <span class="small <%= m.change == null ? 'muted' : m.change >= 0 ? 'up' : 'down' %>"><%= m.change == null ? '' : pct(m.change) %></span></div>
+          <% if (m.points.length > 1) { %><%- include('../partials/spark', { points: m.points }) %><% } else { %><span class="muted small">chart builds daily</span><% } %>
         </td>
-        <td class="small watch-actions">
+        <% } %>
+        <% if (o) { %>
+          <td class="small" data-preview="<%= img(o.mtgoId) %>"><span class="setcode"><%= o.set %></span><%= o.foil ? ' ✦' : '' %> <span class="muted">×<%= o.qty %></span><br><span class="muted"><%= fmt.tix(o.price) %> last night</span></td>
+          <td class="num gb-cell" data-vendor="goatbots" data-nightly="<%= o.price == null ? '' : o.price %>">…</td>
+          <td class="num" data-vendor="dojo">…</td>
+          <td class="num" data-vendor="cardhoarder">…</td>
+          <td class="num strong" data-best>…</td>
+        <% } else { %>
+          <td colspan="5" class="small muted">not in your collection</td>
+        <% } %>
+        <% if (i === 0) { %>
+        <td rowspan="<%= span %>" class="small watch-actions">
           <% for (const w of m.watch) { %>
             <div>
-              <span class="tier tier-<%= w.list %>"><%= w.list %>-term</span> <span class="muted"><%= w.set %><%= w.foil ? ' ✦' : '' %></span>
-              <form method="post" action="/mtgo/watch/item/<%= w._id %>/move" class="inline"><input type="hidden" name="back" value="<%= back %>"><button class="link small" type="submit">→ <%= w.list === 'short' ? 'long' : 'short' %></button></form>
-              <form method="post" action="/mtgo/watch/item/<%= w._id %>/delete" class="inline"><input type="hidden" name="back" value="<%= back %>"><button class="link small danger" type="submit">remove</button></form>
+              <span class="tier tier-<%= w.list %>"><%= w.list %>-term</span>
+              <form method="post" action="/mtgo/watch/item/<%= w._id %>/move" class="inline"><input type="hidden" name="back" value="<%= back %>"><button class="link small" type="submit" title="Move to the <%= w.list === 'short' ? 'long' : 'short' %>-term list (<%= w.set %><%= w.foil ? ' foil' : '' %>)">→ <%= w.list === 'short' ? 'long' : 'short' %></button></form>
+              <form method="post" action="/mtgo/watch/item/<%= w._id %>/delete" class="inline"><input type="hidden" name="back" value="<%= back %>"><button class="link small danger" type="submit" title="Remove <%= w.set %><%= w.foil ? ' foil' : '' %>">×</button></form>
             </div>
           <% } %>
           <% if (!m.watch.length && v0) { %>
@@ -148,14 +168,17 @@
             <form method="post" action="/mtgo/watch/long" class="inline"><input type="hidden" name="mtgoId" value="<%= v0.mtgoId %>"><input type="hidden" name="back" value="<%= back %>"><button class="pill-btn" type="submit">+ Long</button></form>
           <% } %>
         </td>
-        <td class="small chest-versions">
+        <td rowspan="<%= span %>" class="small chest-versions">
           <% for (const v of m.versions) { %>
-            <div <% if (v.mtgoId) { %>data-preview="<%= img(v.mtgoId) %>"<% } %>><span class="setcode"><%= v.set %></span> <span class="muted"><%= v.treatment %></span><%- viaMark(v.via) %> · <%= v.table %> · <%= v.slots %> slot<%= v.slots === 1 ? '' : 's' %></div>
+            <div <% if (v.mtgoId) { %>data-preview="<%= img(v.mtgoId) %>"<% } %> title="<%= v.table %> · <%= v.slots %> slot<%= v.slots === 1 ? '' : 's' %>"><span class="setcode"><%= v.set %></span> <span class="muted"><%= v.treatment %></span><%- viaMark(v.via) %><% if (v.slots > 1) { %> <span class="muted">×<%= v.slots %></span><% } %></div>
           <% } %>
         </td>
+        <% } %>
       </tr>
-    <% } %>
+      <% }) %>
     </tbody>
+    <% } %>
+    <tfoot><tr><td colspan="6" class="num">All your copies at the best Dojo / Cardhoarder offer</td><td class="num strong" id="sell-total">…</td><td colspan="2"></td></tr></tfoot>
   </table>
   </div>
   <% } %>
@@ -219,4 +242,5 @@
   <% } %>
 </div>
 <% } %>
+<script src="/static/sell.js?v=<%= assetV %>" defer></script>
 <%- include('../partials/foot') %>

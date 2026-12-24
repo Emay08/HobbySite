@@ -165,6 +165,27 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.doesNotMatch(await html('/mtgo/watch/short'), /zz-test-note/);
     await form(`/mtgo/watch/item/${id}/delete`, {});
     assert.match(await html('/mtgo/watch/long'), /Nothing on this list yet/);
+
+    // short list: GoatBots column, newest on top, drag order saved, later additions on top
+    const coll = db.collection('watchlist');
+    const add = (name, mtgoId, minutesAgo) => coll.insertOne({ list: 'short', name, mtgoId, set: 'MH2', foil: false, addedAt: new Date(Date.now() - minutesAgo * 60000) });
+    const a = (await add('Order A', '1', 30)).insertedId;
+    const b = (await add('Order B', '2', 20)).insertedId;
+    const c = (await add('Order C', '3', 10)).insertedId;
+    const order = (p) => ['Order A', 'Order B', 'Order C', 'Order D'].filter((n) => p.includes(n)).sort((x, y) => p.indexOf(x) - p.indexOf(y));
+    page = await html('/mtgo/watch/short');
+    assert.deepStrictEqual(order(page), ['Order C', 'Order B', 'Order A']);
+    assert.match(page, /class="table sortable-watch" data-order-url="\/mtgo\/watch\/short\/order"/);
+    assert.match(page, /<td class="drag-handle" draggable="true"/);
+    assert.match(page, /data-gb-name="Order A" data-gb-set="MH2" data-gb-foil="0" data-gb-field="buy"/);
+    assert.match(page, /\/static\/watchsort\.js/);
+    const saved = await req('/mtgo/watch/short/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [String(a), String(c), String(b)] }) });
+    assert.deepStrictEqual(await saved.json(), { ok: true, saved: 3 });
+    assert.deepStrictEqual(order(await html('/mtgo/watch/short')), ['Order A', 'Order C', 'Order B']);
+    await add('Order D', '4', 0);
+    assert.deepStrictEqual(order(await html('/mtgo/watch/short')), ['Order D', 'Order A', 'Order C', 'Order B']);
+    assert.strictEqual((await req('/mtgo/watch/short/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 400);
+    await coll.deleteMany({ name: /^Order / });
   });
 
   await t.test('price targets', async () => {
@@ -198,6 +219,10 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
 
   await t.test('card page: versions, owned, watch toggles, trade log, upload changes', async () => {
     let page = await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer'));
+    // GoatBots' live prices, as GoatBots draws them, for each version (filled in by gbprices.js)
+    assert.match(page, /GoatBots <span class="muted small">live<\/span>/);
+    assert.match(page, /data-gb-name="Ragavan, Nimble Pilferer" data-gb-set="MH2" data-gb-foil="1" data-gb-label="[^"]*" data-gb-field="buy"/);
+    assert.match(page, /\/static\/gbprices\.js/);
     assert.match(page, /<h1>Ragavan, Nimble Pilferer<\/h1>/);
     assert.match(page, /Versions on MTGO<\/span><span class="stat-value">3</);
     assert.match(page, /You own<\/span><span class="stat-value">2</);
@@ -374,6 +399,20 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     await new Promise((r) => setTimeout(r, 400));
     assert.strictEqual((await sync(4, 1)).resolved, 0);
     assert.deepStrictEqual(await send(sold), [200, { recorded: true, pendingResolved: 1 }]);
+
+    // Prices and credit from the bot's chat, when the reader could read them; nonsense is dropped
+    const priced = {
+      ...trade('88888888-2222-3333-4444-555555555555', [{ ...ponder, mtgoId: '88888', name: 'Karazikar', method: 'get', price: 2.79 }, { ...tickets, qty: 3, price: 1 }, { ...ponder, mtgoId: '88889', name: 'Measure', price: -1 }, { ...ponder, mtgoId: '88890', name: 'Gift', method: 'get', price: 0 }]),
+      getValue: 2.79, giveValue: 3.04, creditsBefore: 0.3612, creditsAfter: 0.6112,
+    };
+    assert.strictEqual((await send(priced))[1].recorded, true);
+    assert.match(await html('/mtgo/trades?q=Karazikar'), /@ 2\.79[\s\S]*3 Event Tickets[\s\S]*2\.79[\s\S]*3\.04[\s\S]*\+0\.25/);
+    assert.deepStrictEqual((await db.collection('trades').find({ tradeId: `mtgo|${priced.token}` }).sort({ mtgoId: 1 }).toArray()).map((x) => [x.price, x.note]), [
+      [2.79, "Recorded from MTGO, price from the bot's chat"],
+      [null, 'Recorded from MTGO: 3 tickets given for the whole trade'],
+      [0, 'Recorded from MTGO, free'],
+    ]);
+    await db.collection('gb_trades').deleteOne({ _id: `mtgo|${priced.token}` });
 
     const page = await html('/mtgo/trades');
     assert.match(page, /GoatBots7/);

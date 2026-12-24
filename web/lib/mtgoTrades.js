@@ -3,8 +3,9 @@
  * places as a GoatBots import: gb_trades (the History table) and trades (the per-card log).
  *
  * MTGO knows which cards and tickets changed hands but not a price per card, and bots keep
- * fractions of a ticket as credit, so prices are left empty. A GoatBots history has the exact
- * prices, so when one covers the same trade it replaces the reader's record.
+ * fractions of a ticket as credit. The reader adds prices and credit when it could read them from
+ * the bot's chat; otherwise they stay empty. A GoatBots history has the exact prices, so when one
+ * covers the same trade it replaces the reader's record.
  */
 const { reconcile, localDate } = require('./reconcile');
 
@@ -31,7 +32,8 @@ function signature(items) {
 
 function parseTrade(body, now) {
   const text = (v, max) => String(v ?? '').trim().slice(0, max);
-  const { token, partner, secondsAgo, items } = body || {};
+  const amount = (v) => (Number.isFinite(v) && v >= 0 && v <= 1e6 ? v : null);
+  const { token, partner, secondsAgo, items, getValue, giveValue, creditsBefore, creditsAfter } = body || {};
   if (!/^[0-9a-f-]{36}$/i.test(token || '')) throw badTrade('The trade has no valid token.');
   if (!Number.isFinite(secondsAgo) || secondsAgo < 0) throw badTrade('The trade has no valid age.');
   if (!Array.isArray(items) || !items.length || items.length > 1000) throw badTrade('The trade has no items.');
@@ -41,11 +43,15 @@ function parseTrade(body, now) {
     // side of a collection upload.
     at: new Date(now.getTime() - secondsAgo * 1000),
     bot: text(partner, 80),
+    getValue: amount(getValue),
+    giveValue: amount(giveValue),
+    creditsBefore: amount(creditsBefore),
+    creditsAfter: amount(creditsAfter),
     items: items.map((i) => {
       if (!['get', 'give'].includes(i.method) || !/^\d{1,10}$/.test(i.mtgoId || '') || !Number.isInteger(i.qty) || i.qty < 1 || !text(i.name, 150)) {
         throw badTrade("One of the trade's items isn't valid.");
       }
-      return { method: i.method, mtgoId: i.mtgoId, name: text(i.name, 150), set: text(i.set, 20).toUpperCase(), rarity: text(i.rarity, 30), foil: i.foil === true, qty: i.qty, price: null };
+      return { method: i.method, mtgoId: i.mtgoId, name: text(i.name, 150), set: text(i.set, 20).toUpperCase(), rarity: text(i.rarity, 30), foil: i.foil === true, qty: i.qty, price: amount(i.price) };
     }),
   };
 }
@@ -59,7 +65,8 @@ async function recordMtgoTrade(db, body, now = new Date()) {
 
   const tickets = (method) => trade.items.filter((i) => i.method === method && i.mtgoId === EVENT_TICKET_ID).reduce((n, i) => n + i.qty, 0);
   const paid = [[tickets('give'), 'given'], [tickets('get'), 'received']].filter(([n]) => n).map(([n, how]) => `${n} ${n === 1 ? 'ticket' : 'tickets'} ${how}`);
-  const note = `Recorded from MTGO${paid.length ? `: ${paid.join(', ')} for the whole trade` : ''}`;
+  const whole = `Recorded from MTGO${paid.length ? `: ${paid.join(', ')} for the whole trade` : ''}`;
+  const noteFor = (item) => (item.price == null ? whole : item.price === 0 ? 'Recorded from MTGO, free' : "Recorded from MTGO, price from the bot's chat");
   const date = localDate(trade.at);
   const cards = trade.items.filter((i) => i.mtgoId !== EVENT_TICKET_ID);
 
@@ -70,7 +77,7 @@ async function recordMtgoTrade(db, body, now = new Date()) {
         updateOne: {
           filter: { source: 'mtgo', tradeId: trade._id, direction: i.method === 'get' ? 'buy' : 'sell', mtgoId: i.mtgoId },
           update: {
-            $setOnInsert: { name: i.name, nameLower: i.name.toLowerCase(), set: i.set, foil: i.foil, qty: i.qty, price: null, counterparty: trade.bot, note, date, at: trade.at, createdAt: now },
+            $setOnInsert: { name: i.name, nameLower: i.name.toLowerCase(), set: i.set, foil: i.foil, qty: i.qty, price: i.price, counterparty: trade.bot, note: noteFor(i), date, at: trade.at, createdAt: now },
           },
           upsert: true,
         },
@@ -79,7 +86,7 @@ async function recordMtgoTrade(db, body, now = new Date()) {
   }
   const res = await db.collection('gb_trades').updateOne(
     { _id: trade._id },
-    { $setOnInsert: { source: 'mtgo', at: trade.at, date, bot: trade.bot, getValue: null, giveValue: null, creditsBefore: null, creditsAfter: null, items: trade.items, importedAt: now } },
+    { $setOnInsert: { source: 'mtgo', at: trade.at, date, bot: trade.bot, getValue: trade.getValue, giveValue: trade.giveValue, creditsBefore: trade.creditsBefore, creditsAfter: trade.creditsAfter, items: trade.items, importedAt: now } },
     { upsert: true }
   );
   const rec = await reconcile(db, { mtgoId: { $in: cards.map((i) => i.mtgoId) } });

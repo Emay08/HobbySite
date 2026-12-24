@@ -36,11 +36,14 @@
     <p class="muted">Nothing on this list yet.</p>
   <% } else { %>
   <div class="table-scroll">
-  <table class="table">
+  <% if (isShort) { %><p class="small muted">Newest first. Drag a row by its ⠿ handle to reorder; the order is saved as you drop it. Cards added later go on top.</p><% } %>
+  <table class="table <%= isShort ? 'sortable-watch' : '' %>" data-order-url="/mtgo/watch/<%= list %>/order">
     <thead>
       <tr>
+        <% if (isShort) { %><th class="drag-col" aria-label="Drag to reorder"></th><% } %>
         <th>Card</th>
         <th class="num">Price</th>
+        <% if (isShort) { %><th class="num" title="Live, exactly as GoatBots draws it on their site">GoatBots<br><span class="muted small">buy · sell</span></th><% } %>
         <% if (isShort) { %><th class="num">1 day</th><th class="num">7 days</th><% } else { %><th class="num">30 days</th><th class="num">90 days</th><% } %>
         <th class="num">Since added</th>
         <th><%= isShort ? '30 days' : '6 months' %></th>
@@ -55,7 +58,8 @@
          const a = isShort ? fmt.pct(r.d1) : fmt.pct(r.d30);
          const b = isShort ? fmt.pct(r.d7) : fmt.pct(r.d90);
          const s = fmt.pct(r.sinceAdded); %>
-      <tr class="<%= flagged ? 'row-alert' : '' %>">
+      <tr class="<%= flagged ? 'row-alert' : '' %>" data-id="<%= r._id %>">
+        <% if (isShort) { %><td class="drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder">⠿</td><% } %>
         <td>
           <% if (flagged) { %><span title="Moved more than <%= limit %>% today">⚡</span> <% } %><a class="cardlink" href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a><% if (r.foil) { %> <span class="foil" title="Foil">✦</span><% } %>
           <span class="setcode"><%= r.set %></span>
@@ -63,6 +67,12 @@
           <% if (r.autoAdded) { %><span class="tag" title="Added automatically by the Treasure Chest / reprint watchers">auto</span><% } %>
         </td>
         <td class="num strong"><%= fmt.tix(r.price) %></td>
+        <% if (isShort) { %>
+        <td class="num gb-cell small">
+          <div class="gb-pair"><span class="muted">buy</span> <span data-gb-name="<%= r.name %>" data-gb-set="<%= r.set %>" data-gb-foil="<%= r.foil ? 1 : 0 %>" data-gb-field="buy">…</span></div>
+          <div class="gb-pair"><span class="muted">sell</span> <span data-gb-name="<%= r.name %>" data-gb-set="<%= r.set %>" data-gb-foil="<%= r.foil ? 1 : 0 %>" data-gb-field="sell">…</span></div>
+        </td>
+        <% } %>
         <td class="num <%= a.cls %>"><%= a.text %></td>
         <td class="num <%= b.cls %>"><%= b.text %></td>
         <td class="num">
@@ -92,4 +102,5 @@
   <% } %>
 </section>
 <script src="/static/cardpicker.js?v=<%= assetV %>" defer></script>
+<% if (isShort) { %><script src="/static/gbprices.js?v=<%= assetV %>" defer></script><script src="/static/watchsort.js?v=<%= assetV %>" defer></script><% } %>
 <%- include('../partials/foot') %>

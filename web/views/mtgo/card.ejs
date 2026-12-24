@@ -40,11 +40,13 @@
         <th rowspan="2">Version</th><th rowspan="2" class="num">Own</th>
         <th class="num" rowspan="2">GoatBots<br><span class="muted small">daily</span></th>
         <th rowspan="2">90 days</th>
+        <th colspan="2" class="vendor-col" title="Live, exactly as GoatBots draws it on their site">GoatBots <span class="muted small">live</span></th>
         <th colspan="3" class="vendor-col">Cardhoarder</th>
         <th colspan="3" class="vendor-col">Dojo</th>
         <th rowspan="2">Watch</th>
       </tr>
       <tr>
+        <th class="num">Sell</th><th class="num">Buy</th>
         <th class="num">Sell</th><th class="num">Buy</th><th class="num">Stock</th>
         <th class="num">Sell</th><th class="num">Buy</th><th class="num">Stock</th>
       </tr>
@@ -64,6 +66,8 @@
         <td class="num strong"><%= v.qty || '' %></td>
         <td class="num"><%= fmt.tix(v.price) %><% if (v.d1 != null) { %><span class="small block <%= d.cls %>"><%= d.text %></span><% } %></td>
         <td><% if (v.history.length > 1) { %><%- include('../partials/spark', { points: v.history }) %><% } %></td>
+        <td class="num gb-cell" data-gb-name="<%= name %>" data-gb-set="<%= v.set %>" data-gb-foil="<%= v.foil ? 1 : 0 %>" data-gb-label="<%= v.label || '' %>" data-gb-field="sell">…</td>
+        <td class="num gb-cell" data-gb-name="<%= name %>" data-gb-set="<%= v.set %>" data-gb-foil="<%= v.foil ? 1 : 0 %>" data-gb-label="<%= v.label || '' %>" data-gb-field="buy">…</td>
         <td class="num live" data-vendor="cardhoarder" data-field="sell">…</td>
         <td class="num live" data-vendor="cardhoarder" data-field="buy">…</td>
         <td class="num live small" data-vendor="cardhoarder" data-field="stock">…</td>
@@ -224,4 +228,5 @@
 </section>
 <p class="small muted attribution">Card image from <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a>.</p>
 <script src="/static/card.js?v=<%= assetV %>" defer></script>
+<script src="/static/gbprices.js?v=<%= assetV %>" defer></script>
 <%- include('../partials/foot') %>

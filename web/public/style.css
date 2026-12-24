@@ -853,8 +853,6 @@ form.inline { display: inline; }
 .trade-edit-row > td { background: var(--bg-sunken); padding-top: .8rem; }
 .trade-edit-row .trade-form { margin-bottom: .2rem; }
 /* sell page */
-.sell-table .sell-card td { padding-top: .9rem; border-bottom: none; }
-.sell-table .sell-version td:first-child { padding-left: 1.2rem; }
 .sell-table .best-offer { color: var(--good); font-weight: 600; }
 
 /* GoatBots prices as GoatBots draws them */
@@ -864,3 +862,20 @@ form.inline { display: inline; }
 
 td.live.nightly { font-style: italic; color: var(--muted); }
 td.live.nightly::after { content: ' ☾'; font-style: normal; font-size: .75em; }
+
+/* wide pages (the chest page fits a 1080p screen) */
+body.wide .container { max-width: 1840px; }
+.chest-mine tbody { border-top: 1px solid var(--line); }
+.chest-mine td { vertical-align: top; }
+.chest-mine .since-cell .mini-spark { width: 110px; height: 28px; display: block; margin-top: .15rem; }
+.chest-mine .since-top { white-space: nowrap; }
+.chest-mine .chest-versions div { white-space: nowrap; }
+.chest-mine .watch-actions .tier { font-size: .72rem; }
+
+/* short-term watch list: drag to reorder */
+.sortable-watch .drag-col { width: 1.6rem; }
+.sortable-watch .drag-handle { cursor: grab; color: var(--muted); user-select: none; text-align: center; font-size: 1.1rem; }
+.sortable-watch .drag-handle:focus { outline: 1px solid var(--accent); }
+.sortable-watch tr.dragging { opacity: .45; }
+.sortable-watch.saving { cursor: progress; }
+.gb-pair { white-space: nowrap; }

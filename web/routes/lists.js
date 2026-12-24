@@ -51,11 +51,34 @@ const WATCH = {
   long: { title: 'Long-term watch', historyDays: 180, other: 'short' },
 };
 
+/**
+ * Watch list order: the order you dragged the list into (`order` 0, 1, 2…); anything added
+ * or moved here since has no `order` and goes above it, newest first.
+ */
+function sortWatch(items) {
+  const key = (i) => (typeof i.order === 'number' ? i.order : -new Date(i.movedAt || i.addedAt || 0).getTime());
+  return items.sort((a, b) => key(a) - key(b));
+}
+
+// Saves the order you dragged the short-term list into
+router.post('/watch/:list(short|long)/order', async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.slice(0, 1000).map(String) : null;
+    if (!ids || !ids.length) return res.status(400).json({ ok: false, error: 'ids required' });
+    const coll = getDb().collection('watchlist');
+    const ops = ids.filter((id) => ObjectId.isValid(id)).map((id, i) => ({ updateOne: { filter: { _id: new ObjectId(id), list: req.params.list }, update: { $set: { order: i } } } }));
+    if (ops.length) await coll.bulkWrite(ops, { ordered: false });
+    res.json({ ok: true, saved: ops.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/watch/:list(short|long)', async (req, res, next) => {
   try {
     const list = req.params.list;
     const cfg = WATCH[list];
-    const items = await getDb().collection('watchlist').find({ list }).sort({ addedAt: -1 }).toArray();
+    const items = sortWatch(await getDb().collection('watchlist').find({ list }).toArray());
     const ids = items.map((i) => i.mtgoId);
     const [prices, history, owned] = await Promise.all([cards.getPrices(ids), cards.getHistory(ids, cfg.historyDays), cards.getOwned(ids)]);
 
@@ -124,7 +147,8 @@ router.post('/watch/item/:id/move', async (req, res, next) => {
     const item = await coll.findOne({ _id: oid(req.params.id) });
     if (!item) return back(res, '/mtgo/watch/short');
     const to = WATCH[item.list].other;
-    await coll.updateOne({ _id: item._id }, { $set: { list: to } });
+    // lands at the top of the other list
+    await coll.updateOne({ _id: item._id }, { $set: { list: to, movedAt: new Date() }, $unset: { order: '' } });
     search.invalidate();
     flash(req, 'ok', `Moved ${item.name} to the ${to}-term list.`);
     back(res, `/mtgo/watch/${item.list}`);
