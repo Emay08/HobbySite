@@ -1,10 +1,8 @@
 const { getDb, getClient } = require('./db');
 const { recordPendingChanges } = require('./reconcile');
+const { BLANK } = require('./browse');
 
-/**
- * Event Tickets (MTGO ID 1) are worth exactly 1 tix each; they are kept out of
- * "most valuable card" lists but counted in total value.
- */
+/** Event Tickets (MTGO ID 1) are worth exactly 1 tix each. */
 const EVENT_TICKET_ID = '1';
 
 /** Pipeline stage that joins each collection entry to its latest price. */
@@ -46,6 +44,13 @@ async function getSummary() {
           uniqueCards: { $sum: 1 },
           unpriced: { $sum: { $cond: [{ $eq: ['$price', null] }, 1, 0] } },
           foilValue: { $sum: { $cond: ['$foil', '$value', 0] } },
+          // for the Browse filters' sliders; $min and $max skip the nulls of unpriced cards
+          minQty: { $min: '$qty' },
+          maxQty: { $max: '$qty' },
+          minPrice: { $min: '$price' },
+          maxPrice: { $max: '$price' },
+          minValue: { $min: { $cond: [{ $eq: ['$price', null] }, null, '$value'] } },
+          maxValue: { $max: '$value' },
         },
       },
     ])
@@ -60,23 +65,14 @@ async function getSummary() {
     uniqueCards: totals?.uniqueCards || 0,
     unpriced: totals?.unpriced || 0,
     foilValue: totals?.foilValue || 0,
+    limits: {
+      qty: { min: totals?.minQty ?? 0, max: totals?.maxQty ?? 0 },
+      price: { min: totals?.minPrice ?? 0, max: totals?.maxPrice ?? 0 },
+      value: { min: totals?.minValue ?? 0, max: totals?.maxValue ?? 0 },
+    },
     lastUpload,
     pricesUpdatedAt: priceMeta?.updatedAt || null,
   };
-}
-
-async function getTopCards({ limit = 25, by = 'value' } = {}) {
-  const sortField = by === 'price' ? 'price' : 'value';
-  return getDb()
-    .collection('collection')
-    .aggregate([
-      { $match: { mtgoId: { $ne: EVENT_TICKET_ID } } },
-      ...PRICE_LOOKUP,
-      { $match: { price: { $ne: null } } },
-      { $sort: { [sortField]: -1 } },
-      { $limit: limit },
-    ])
-    .toArray();
 }
 
 async function getBreakdown(field) {
@@ -96,27 +92,66 @@ async function getBreakdown(field) {
     .toArray();
 }
 
-async function searchCards({ q = '', set = '', sort = 'value', page = 1, pageSize = 50 }) {
+/** Rarities from lowest to highest, for sorting. Others come after these. */
+const RARITY_ORDER = ['basic land', 'land', 'common', 'uncommon', 'rare', 'mythic', 'mythic rare'];
+
+/** Matches the ticked options of a checkbox filter; BLANK is the option for cards without a value. */
+function listMatch(values) {
+  return { $in: values.flatMap((v) => (v === BLANK ? ['', null] : [v])) };
+}
+
+/** Fields to sort by for each column. Cards without a value come last in both directions. */
+function sortStages(sort, dir) {
+  const d = dir === 'asc' ? 1 : -1;
+  const blank = { price: '$price', value: '$price', set: '$set', rarity: '$rarity' }[sort];
+  const rarity = { $indexOfArray: [RARITY_ORDER, { $toLower: { $ifNull: ['$rarity', ''] } }] };
+  return [
+    {
+      $addFields: {
+        sortBlank: blank ? { $in: [{ $ifNull: [blank, ''] }, ['']] } : false,
+        ...(sort === 'rarity' ? { sortRarity: { $cond: [{ $lt: [rarity, 0] }, RARITY_ORDER.length, rarity] } } : {}),
+        ...(sort === 'name' ? { sortName: { $toLower: '$name' } } : {}),
+      },
+    },
+    {
+      $sort: {
+        sortBlank: 1,
+        ...(sort === 'rarity' ? { sortRarity: d, rarity: d } : { [sort === 'name' ? 'sortName' : sort]: d }),
+        // ties in a fixed order, so no card is repeated or skipped between pages
+        ...(sort === 'name' ? {} : { name: 1 }),
+        ...(sort === 'set' ? {} : { set: 1 }),
+        _id: 1,
+      },
+    },
+    { $project: { sortBlank: 0, sortRarity: 0, sortName: 0 } },
+  ];
+}
+
+/** One page of the Browse list, for a query from parseBrowse. Filters and sorts the whole collection. */
+async function searchCards(query, { pageSize = 50 } = {}) {
   const match = {};
-  if (q) match.name = { $regex: escapeRegex(q), $options: 'i' };
-  if (set) match.set = set.toUpperCase();
-  const sortMap = {
-    value: { value: -1 },
-    price: { price: -1 },
-    name: { name: 1 },
-    qty: { qty: -1 },
-  };
-  const skip = (Math.max(1, page) - 1) * pageSize;
+  if (query.q) match.name = { $regex: escapeRegex(query.q), $options: 'i' };
+  if (query.set.length) match.set = listMatch(query.set);
+  if (query.rarity.length) match.rarity = listMatch(query.rarity);
+
+  // A hair of slack, because totals are floating point (3 × 0.1 is just over 0.3).
+  const EPS = 1e-9;
+  const inRange = [];
+  for (const [key, { min, max }] of Object.entries(query.ranges)) {
+    if (min === null && max === null) continue;
+    inRange.push({ [key]: { ...(min !== null && { $gte: min - EPS }), ...(max !== null && { $lte: max + EPS }) } });
+    if (key === 'value') inRange.push({ price: { $ne: null } }); // unpriced cards have value 0
+  }
 
   const [result] = await getDb()
     .collection('collection')
     .aggregate([
       { $match: match },
       ...PRICE_LOOKUP,
-      { $sort: sortMap[sort] || sortMap.value },
+      ...(inRange.length ? [{ $match: { $and: inRange } }] : []),
       {
         $facet: {
-          rows: [{ $skip: skip }, { $limit: pageSize }],
+          rows: [...sortStages(query.sort, query.dir), { $skip: (query.page - 1) * pageSize }, { $limit: pageSize }],
           count: [{ $count: 'n' }],
         },
       },
@@ -256,7 +291,6 @@ async function getRecentTrades({ days = 28, min = 10, max = 300, now = new Date(
 module.exports = {
   getRecentTrades,
   getSummary,
-  getTopCards,
   getBreakdown,
   searchCards,
   getValueHistory,

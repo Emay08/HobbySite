@@ -3,6 +3,7 @@ const multer = require('multer');
 const { getDb } = require('../lib/db');
 const { importCollection } = require('../lib/collectionImport');
 const col = require('../lib/collection');
+const browse = require('../lib/browse');
 
 const router = express.Router();
 
@@ -61,35 +62,52 @@ router.get('/', async (req, res, next) => {
 });
 
 // ---- Collection browser ----------------------------------------------------
+const BROWSE_PAGE_SIZE = 50;
+
 router.get('/collection', async (req, res, next) => {
   try {
-    const q = String(req.query.q || '').slice(0, 100);
-    const set = String(req.query.set || '').slice(0, 10);
-    const sort = ['value', 'price', 'name', 'qty'].includes(req.query.sort) ? req.query.sort : 'value';
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const pageSize = 50;
+    const query = browse.parseBrowse(req.query);
+    const search = async () => {
+      let list = await col.searchCards(query, { pageSize: BROWSE_PAGE_SIZE });
+      const pages = Math.max(1, Math.ceil(list.total / BROWSE_PAGE_SIZE));
+      if (query.page > pages) {
+        query.page = pages;
+        list = await col.searchCards(query, { pageSize: BROWSE_PAGE_SIZE });
+      }
+      return { list, pages };
+    };
 
-    const [summary, topByPrice, bySet, byRarity, history, list, recent] = await Promise.all([
+    // browse.js asks for the list alone when a filter, the sort or the page changes.
+    if (req.query.partial === '1') {
+      res.set('Cache-Control', 'no-store');
+      return res.render('mtgo/browse-results', { ...(await search()), query, browse });
+    }
+
+    const [summary, bySet, byRarity, history, { list, pages }, recent] = await Promise.all([
       col.getSummary(),
-      col.getTopCards({ limit: 15, by: 'price' }),
       col.getBreakdown('set'),
       col.getBreakdown('rarity'),
       col.getValueHistory(180),
-      col.searchCards({ q, set, sort, page, pageSize }),
+      search(),
       col.getRecentTrades(),
     ]);
+    const options = (rows) => rows.map((r) => ({ value: r._id || browse.BLANK, label: r._id || 'None', cards: r.cards }));
 
     res.render('mtgo/collection', {
       title: 'Collection',
       summary,
-      topByPrice,
       bySet: bySet.slice(0, 12),
       byRarity,
       history,
       list,
       recent,
-      query: { q, set, sort, page },
-      pages: Math.max(1, Math.ceil(list.total / pageSize)),
+      query,
+      pages,
+      browse,
+      filterOptions: {
+        set: options(bySet).sort((a, b) => (a.value === browse.BLANK) - (b.value === browse.BLANK) || a.value.localeCompare(b.value)),
+        rarity: options(byRarity),
+      },
     });
   } catch (err) {
     next(err);

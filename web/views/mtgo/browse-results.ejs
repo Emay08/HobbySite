@@ -1,0 +1,47 @@
+<%# The Browse table with its count and pager; also sent on its own when a filter, the sort or the page changes %>
+<div class="browse-count small muted">
+  <span><%= fmt.int(list.total) %> <%= list.total === 1 ? 'entry' : 'entries' %></span>
+  <% if (browse.hasFilters(query)) { %><a class="link small" data-browse-link href="<%= browse.browseUrl(browse.parseBrowse({ sort: query.sort, dir: query.dir })) %>">Clear all filters</a><% } %>
+</div>
+<div class="table-scroll">
+<table class="table browse-table">
+  <thead>
+    <tr>
+    <% for (const c of browse.COLUMNS) { const sorted = query.sort === c.key ? query.dir : null; const on = browse.isFiltered(query, c.key); %>
+      <th class="b-<%= c.key %><%= c.kind === 'range' ? ' num' : '' %>"<% if (sorted) { %> aria-sort="<%= sorted === 'asc' ? 'ascending' : 'descending' %>"<% } %>>
+        <span class="th-tools">
+          <span><%= c.label %></span>
+          <span class="sort-pair">
+            <% for (const dir of ['asc', 'desc']) { %><a class="sort-<%= dir %><%= sorted === dir ? ' active' : '' %>" id="sort-<%= c.key %>-<%= dir %>" data-browse-link href="<%= browse.browseUrl(query, { sort: c.key, dir, page: 1 }) %>" title="Sort <%= dir === 'asc' ? 'ascending' : 'descending' %>" aria-label="Sort by <%= c.label.toLowerCase() %>, <%= dir === 'asc' ? 'ascending' : 'descending' %>"><svg viewBox="0 0 10 6" aria-hidden="true"><path d="<%= dir === 'asc' ? 'M5 0l5 6H0z' : 'M5 6L0 0h10z' %>"/></svg></a><% } %>
+          </span>
+          <% if (c.kind !== 'text') { %>
+          <button type="button" class="filter-btn<%= on ? ' active' : '' %>" data-filter="<%= c.key %>" title="Filter<%= on ? ' (on)' : '' %>" aria-label="Filter by <%= c.label.toLowerCase() %><%= on ? ' (on)' : '' %>" aria-haspopup="dialog" aria-controls="filter-<%= c.key %>" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13L9.5 8.6v4.9l-3-1.6V8.6z"/></svg></button>
+          <% } %>
+        </span>
+      </th>
+    <% } %>
+    </tr>
+  </thead>
+  <tbody>
+  <% for (const c of list.rows) { %>
+    <tr>
+      <td><a class="cardlink" href="<%= fmt.cardUrl(c.name) %>"><%= c.name %></a><% if (c.foil) { %> <span class="foil" title="Foil">✦</span><% } %></td>
+      <td><span class="setcode"><%= c.set %></span><% if (c.collectorNumber) { %> <span class="muted small">#<%= c.collectorNumber %></span><% } %></td>
+      <td class="small"><%= c.rarity %></td>
+      <td class="num"><%= c.qty %></td>
+      <td class="num"><%= fmt.tix(c.price) %></td>
+      <td class="num strong"><%= c.price === null ? '—' : fmt.tix(c.value) %></td>
+    </tr>
+  <% } %>
+  <% if (!list.rows.length) { %><tr><td colspan="6" class="muted">No cards match.</td></tr><% } %>
+  </tbody>
+</table>
+</div>
+
+<% if (pages > 1) { %>
+  <nav class="pager" aria-label="Pages">
+    <% if (query.page > 1) { %><a class="btn" data-browse-link data-pager href="<%= browse.browseUrl(query, { page: query.page - 1 }) %>">← Prev</a><% } %>
+    <span class="muted small">Page <%= fmt.int(query.page) %> of <%= fmt.int(pages) %></span>
+    <% if (query.page < pages) { %><a class="btn" data-browse-link data-pager href="<%= browse.browseUrl(query, { page: query.page + 1 }) %>">Next →</a><% } %>
+  </nav>
+<% } %>

@@ -259,7 +259,7 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     assert.match(page, /data-mtgo="80001" data-set="VMA" data-foil="0" data-collector="" data-qty="3"/);
     assert.match(page, /<span class="setcode">VMA<\/span> <span class="muted">×3<\/span><br><span class="muted">4\.50 tix last night<\/span>/);
     assert.match(page, /data-vendor="goatbots" data-nightly="4\.5">…<\/td>\s*<td class="num" data-vendor="dojo">…<\/td>\s*<td class="num" data-vendor="cardhoarder">…<\/td>/);
-    assert.match(page, /id="sell-total"/);
+    assert.doesNotMatch(page, /best of Dojo|sell-total|data-best/);
     assert.match(page, /\/static\/sell\.js/);
     assert.match(page, /<body class="wide">/);
     // every curated card now, with new markers, and what this update removed
@@ -289,7 +289,7 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     assert.match(page, /12\.00 tix/); // latest average
     assert.match(page, /Ancient Tomb/);
     assert.match(page, /↘ sold/);
-    // columns: Card, Since the update (price + chart), Your copies, three buy prices, best, Watch lists, In the chest
+    // columns: Card, Since the update (price + chart), Your copies, three buy prices, Watch lists, In the chest
     assert.match(page, /<th>Card<\/th>\s*<th[^>]*>Since the update<\/th>\s*<th>Your copies<\/th>\s*<th[^>]*>GoatBots/);
     assert.doesNotMatch(page, />Change<\/th>|>Low<\/th>/);
     assert.doesNotMatch(page, /first check by the watcher/);

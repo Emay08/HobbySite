@@ -60,6 +60,21 @@ function sortWatch(items) {
   return items.sort((a, b) => key(a) - key(b));
 }
 
+/**
+ * Why a watcher put a card on the short-term list: 'chest', 'reprint', 'rewards', or null
+ * (added by hand, or unknown). The watchers (functions/src/lib) only say so in the note, so
+ * the reason is stored as `addedFor` when you edit the note.
+ */
+function addedFor(item) {
+  if (item.addedFor) return item.addedFor;
+  if (!item.autoAdded) return null;
+  const note = String(item.note || '');
+  if (/^Auto-added: Treasure Chest/.test(note)) return 'chest';
+  if (/^Auto-added: reprint/.test(note)) return 'reprint';
+  if (/^Auto-added: in Player Reward Packs/.test(note)) return 'rewards';
+  return null;
+}
+
 // Saves the order you dragged the short-term list into
 router.post('/watch/:list(short|long)/order', async (req, res, next) => {
   try {
@@ -87,6 +102,7 @@ router.get('/watch/:list(short|long)', async (req, res, next) => {
       const price = prices.get(i.mtgoId) ?? null;
       return {
         ...i,
+        why: addedFor(i),
         price,
         owned: owned.get(i.mtgoId) || 0,
         history: h,
@@ -163,6 +179,8 @@ router.post('/watch/item/:id/note', async (req, res, next) => {
     const item = await coll.findOne({ _id: oid(req.params.id) });
     if (!item) return back(res, '/mtgo/watch/short');
     const set = { note: text(req.body.note) };
+    const why = addedFor(item);
+    if (why) set.addedFor = why; // the note that says so is about to be replaced
     if (item.list === 'short' && 'alertPct' in req.body) set.alertPct = num(req.body.alertPct, { min: 0, max: 1000 });
     await coll.updateOne({ _id: item._id }, { $set: set });
     back(res, `/mtgo/watch/${item.list}`);

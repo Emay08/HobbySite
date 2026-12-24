@@ -3,7 +3,6 @@
 (function () {
   const groups = Array.from(document.querySelectorAll('.sell-group'));
   const status = document.getElementById('sell-status');
-  const totalCell = document.getElementById('sell-total');
   if (!status) return;
   if (!groups.length) {
     status.textContent = '';
@@ -67,10 +66,9 @@
       }
       settleRow(tr, group.dataset.name);
     }
-    recomputeTotal();
   }
 
-  // Best of Dojo / Cardhoarder for one version, and the links
+  // Highlights the better of Dojo / Cardhoarder for one version, and adds the links
   function settleRow(tr, name) {
     const djTd = tr.querySelector('[data-vendor="dojo"]');
     const chTd = tr.querySelector('[data-vendor="cardhoarder"]');
@@ -78,16 +76,9 @@
     chTd.classList.remove('best-offer');
     const o = tr._offers || {};
     const offers = [['dojo', o.dojo, djTd], ['cardhoarder', o.cardhoarder, chTd]].filter((x) => typeof x[1] === 'number' && x[1] > 0);
-    const bestTd = tr.querySelector('[data-best]');
-    tr._best = 0;
     if (offers.length) {
       offers.sort((a, b) => b[1] - a[1]);
       offers[0][2].classList.add('best-offer');
-      tr._best = offers[0][1] * Number(tr.dataset.qty || 1);
-      bestTd.textContent = tix(tr._best);
-      bestTd.title = `${tr.dataset.qty} × ${tix(offers[0][1])} at ${offers[0][0] === 'dojo' ? 'Dojo' : 'Cardhoarder'}`;
-    } else {
-      bestTd.textContent = '—';
     }
     const links = tr.querySelector('[data-links]');
     if (links) {
@@ -95,12 +86,6 @@
       if (tr._djUrl) links.append(link(tr._djUrl, 'Dojo ↗'), ' ');
       if (o.cardhoarder != null) links.append(link('https://www.cardhoarder.com/cards?cardname=' + encodeURIComponent('"' + name + '"'), 'Cardhoarder ↗'));
     }
-  }
-
-  function recomputeTotal() {
-    let total = 0;
-    for (const tr of document.querySelectorAll('.sell-version')) total += tr._best || 0;
-    if (totalCell) totalCell.textContent = tix(total);
   }
 
   // ---- Cardhoarder through the browser extension
@@ -123,7 +108,6 @@
       }
       settleRow(tr, name);
     }
-    recomputeTotal();
   }
 
   const extBox = document.getElementById('sell-extension');
@@ -177,7 +161,6 @@
     const parts = [`Dojo: ${done} of ${groups.length} cards`, `GoatBots: ${gbDone} of ${groups.length}${gbError ? ` (${gbError})` : ''}`];
     for (const [v, set] of Object.entries(problems)) if (set.size) parts.push(`${v === 'dojo' ? 'Dojo' : 'Cardhoarder'}: ${[...set].join('; ')}`);
     status.textContent = parts.join(' · ');
-    recomputeTotal();
   }
 
   const queue = groups.slice();

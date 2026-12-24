@@ -185,6 +185,16 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     await add('Order D', '4', 0);
     assert.deepStrictEqual(order(await html('/mtgo/watch/short')), ['Order D', 'Order A', 'Order C', 'Order B']);
     assert.strictEqual((await req('/mtgo/watch/short/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 400);
+
+    // an icon says why a watcher added the card, and stays when the note is edited
+    const icons = (p) => [...p.matchAll(/class="why why-(\w+)"/g)].map((m) => m[1]);
+    assert.deepStrictEqual(icons(await html('/mtgo/watch/short')), []); // added by hand: none
+    await coll.updateOne({ _id: a }, { $set: { autoAdded: true, note: 'Auto-added: Treasure Chest December 9' } });
+    await coll.updateOne({ _id: b }, { $set: { autoAdded: true, note: 'Auto-added: in Player Reward Packs' } });
+    await coll.updateOne({ _id: c }, { $set: { autoAdded: true, note: 'Auto-added: reprint in Nauctis' } });
+    assert.deepStrictEqual(icons(await html('/mtgo/watch/short')), ['chest', 'reprint', 'rewards']);
+    await form(`/mtgo/watch/item/${c}/note`, { note: 'sell soon' });
+    assert.deepStrictEqual(icons(await html('/mtgo/watch/short')), ['chest', 'reprint', 'rewards']);
     await coll.deleteMany({ name: /^Order / });
   });
 
@@ -215,6 +225,51 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     await form(`/mtgo/swaps/${id}`, { margin: '50', qty: '2', note: '' });
     page = await html('/mtgo/swaps');
     assert.match(page, /below min\. 50\.00 tix/);
+  });
+
+  await t.test('collection browse: sorting and filters cover the whole collection', async () => {
+    const saved = await db.collection('collection').find().toArray();
+    const card = (id, name, set, rarity, qty) => ({ _id: id, mtgoId: id, name, set, rarity, qty, foil: false });
+    await db.collection('collection').insertMany([
+      ...Array.from({ length: 60 }, (_, i) => card(`b${i}`, `Bulk ${String(i).padStart(2, '0')}`, 'BLK', 'Common', 3)),
+      card('b-pricey', 'Zeta', 'BLK', 'Rare', 1),
+      card('b-none', 'Unpriced Thing', 'BLK', 'Uncommon', 7),
+    ]);
+    await db.collection('prices').insertMany([...Array.from({ length: 60 }, (_, i) => ({ _id: `b${i}`, price: 0.1 })), { _id: 'b-pricey', price: 500 }]);
+    // the names in the list, in order; partial=1 is what browse.js asks for
+    const names = async (qs) => {
+      const page = await html(`/mtgo/collection?partial=1&${qs}`);
+      assert.doesNotMatch(page, /<html/);
+      return [...page.matchAll(/class="cardlink"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    };
+    assert.strictEqual((await names(''))[0], 'Zeta');
+    assert.strictEqual((await names('sort=name&dir=desc'))[0], 'Zeta');
+    assert.strictEqual((await names('sort=qty&dir=desc'))[0], 'Event Tickets');
+    // rarity sorts by rank, and cards without one come last either way
+    assert.strictEqual((await names('sort=rarity&dir=asc&page=1'))[0], 'Bulk 00');
+    assert.strictEqual((await names('sort=rarity&dir=asc&page=2')).at(-1), 'Event Tickets');
+    assert.strictEqual((await names('sort=rarity&dir=desc&page=2')).at(-1), 'Event Tickets');
+    assert.strictEqual((await names('sort=price&dir=asc&page=2')).at(-1), 'Unpriced Thing');
+    // ties don't repeat or skip cards between pages
+    const bulk = [...(await names('set=BLK&rarity=Common')), ...(await names('set=BLK&rarity=Common&page=2'))];
+    assert.deepStrictEqual([bulk.length, new Set(bulk).size], [60, 60]);
+    // ranges include their ends, and leave out unpriced cards
+    assert.strictEqual((await names('valueMin=0.3&valueMax=0.3')).length, 50);
+    assert.deepStrictEqual(await names('priceMin=100'), ['Zeta']);
+    assert.deepStrictEqual(await names('set=BLK&valueMax=0.2'), []);
+    assert.deepStrictEqual(await names('set=BLK&qtyMin=7&qtyMax=7'), ['Unpriced Thing']);
+    assert.deepStrictEqual((await names('set=EMA,-&sort=name')), ['Event Tickets', 'Force of Will']);
+    assert.deepStrictEqual(await names('q=zet&page=9'), ['Zeta']);
+    const page = await html('/mtgo/collection?set=BLK&priceMin=0.05&sort=price&dir=asc');
+    assert.match(page, /value="BLK" checked/);
+    assert.match(page, /name="priceMin" value="0.05"/);
+    assert.match(page, /aria-sort="ascending"/);
+    assert.match(page, /Clear all filters/);
+    assert.doesNotMatch(page, / style="/); // blocked by the security policy
+
+    await db.collection('collection').deleteMany({});
+    await db.collection('collection').insertMany(saved);
+    await db.collection('prices').deleteMany({ _id: /^b/ });
   });
 
   await t.test('card page: versions, owned, watch toggles, trade log, upload changes', async () => {
@@ -451,7 +506,8 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.match(hl, /Home runner \(hobbymini\)[\s\S]*not checking in/);
     assert.match(hl, /Next announcement: November 30, 2026[\s\S]*checking every 30 seconds/);
     assert.match(await html('/mtgo?category=reward-pack'), /class="chip active">Reward packs/);
-    assert.match(await html('/mtgo/collection'), /Most valuable cards/);
+    assert.doesNotMatch(await html('/mtgo/collection'), /Most valuable cards/);
+    assert.match(await html('/mtgo/collection'), /id="browse"[\s\S]*id="recent-trades"[\s\S]*Value by set[\s\S]*By rarity/);
     // Recent trades: the last 28 days, topped up to 10 with older ones
     {
       const day = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver' }).format(new Date(Date.now() - n * 86400000));

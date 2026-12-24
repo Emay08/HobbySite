@@ -1,5 +1,14 @@
 <%- include('../partials/head') %>
-<% const isShort = list === 'short'; %>
+<%
+  const isShort = list === 'short';
+  // why a watcher added the card
+  const WHY = {
+    chest: ['Added because it was in a Treasure Chest update', '<path d="M2.5 9.5C2.5 5.5 4.5 4 7 4h10c2.5 0 4.5 1.5 4.5 5.5z" fill="currentColor"/><path d="M2.5 13v7h19v-7h-6.5a3 3 0 0 1-6 0z" fill="currentColor"/><path d="M12 12v1.5"/>'],
+    reprint: ['Added because it is being reprinted', '<path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5"/><path d="M20 13a8 8 0 0 1-14 4.5L4 15m0 5v-5h5"/>'],
+    rewards: ['Added because it is in the Player Reward Packs', '<rect x="4" y="11" width="16" height="9"/><path d="M3 7.5h18V11H3zM12 7.5V20M12 7.5C9 7.5 7 6.5 7 5s3.5-2 5 2.5c1.5-4.5 5-4 5-2.5s-2 2.5-5 2.5"/>'],
+  };
+  const whyIcon = (why) => WHY[why] ? `<span class="why why-${why}" role="img" title="${WHY[why][0]}" aria-label="${WHY[why][0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WHY[why][1]}</svg></span>` : '';
+%>
 <div class="page-head">
   <div>
     <p class="eyebrow">MTGO · Watch list</p>
@@ -61,7 +70,7 @@
       <tr class="<%= flagged ? 'row-alert' : '' %>" data-id="<%= r._id %>">
         <% if (isShort) { %><td class="drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder">⠿</td><% } %>
         <td>
-          <% if (flagged) { %><span title="Moved more than <%= limit %>% today">⚡</span> <% } %><a class="cardlink" href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a><% if (r.foil) { %> <span class="foil" title="Foil">✦</span><% } %>
+          <% if (flagged) { %><span title="Moved more than <%= limit %>% today">⚡</span> <% } %><a class="cardlink" href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a><% if (r.foil) { %> <span class="foil" title="Foil">✦</span><% } %><% if (isShort) { %><%- whyIcon(r.why) %><% } %>
           <span class="setcode"><%= r.set %></span>
           <% if (r.owned) { %><span class="tag">own <%= r.owned %></span><% } %>
           <% if (r.autoAdded) { %><span class="tag" title="Added automatically by the Treasure Chest / reprint watchers">auto</span><% } %>
