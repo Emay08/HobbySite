@@ -2,7 +2,7 @@
 (function () {
   const status = document.getElementById('live-status');
   if (!status || status.dataset.enabled !== '1') {
-    document.querySelectorAll('td.live').forEach((td) => (td.textContent = '—'));
+    document.querySelectorAll('.live').forEach((td) => (td.textContent = '—'));
     return;
   }
   const name = status.dataset.name;
@@ -22,7 +22,7 @@
     .then(render)
     .catch((err) => {
       status.textContent = 'Live prices unavailable: ' + err.message;
-      document.querySelectorAll('td.live').forEach((td) => (td.textContent = '—'));
+      document.querySelectorAll('.live').forEach((td) => (td.textContent = '—'));
     });
 
   function render(data) {
@@ -60,7 +60,7 @@
       const djRow = byNum.length === 1 ? byNum[0] : djCandidates.length === 1 && versionsPerKey[k] === 1 ? djCandidates[0] : null;
       if (djRow) usedDojo.add(djRow);
 
-      tr.querySelectorAll('td.live').forEach((td) => {
+      tr.querySelectorAll('.live').forEach((td) => {
         const vendor = td.dataset.vendor;
         const field = td.dataset.field;
         const src = vendor === 'cardhoarder' ? ch : dj;
@@ -98,7 +98,7 @@
 
       // Best offers: lowest sell (cheapest to buy), highest buy (best to sell to)
       const pick = (field, better) => {
-        const cells = Array.from(tr.querySelectorAll(`td.live[data-field="${field}"]`)).filter((td) => td.dataset.value !== '' && td.dataset.value != null);
+        const cells = Array.from(tr.querySelectorAll(`.live[data-field="${field}"]`)).filter((td) => td.dataset.value !== '' && td.dataset.value != null);
         if (cells.length < 2) return;
         const best = cells.reduce((a, b) => (better(+b.dataset.value, +a.dataset.value) ? b : a));
         best.classList.add('best');

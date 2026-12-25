@@ -1,5 +1,6 @@
 const express = require('express');
 const { ObjectId } = require('mongodb');
+const setinfo = require('../lib/setinfo');
 const { getDb } = require('../lib/db');
 const cards = require('../lib/cards');
 const search = require('../lib/search');
@@ -38,7 +39,9 @@ router.get('/api/cards', async (req, res, next) => {
     const q = text(req.query.q, 60);
     const name = text(req.query.name, 150);
     if (!name && q.length < 2) return res.json([]);
-    res.json(await cards.search({ q, name, ownedOnly: req.query.owned === '1' }));
+    const found = await cards.search({ q, name, ownedOnly: req.query.owned === '1' });
+    // set name and rarity class, so the picker shows set codes like the rest of the site
+    res.json(found.map((c) => ({ ...c, setName: setinfo.setName(c.set), rarityClass: setinfo.rarityClass(setinfo.rarityOf(c.set, { id: c.mtgoId, rarity: c.rarity })) })));
   } catch (err) {
     next(err);
   }

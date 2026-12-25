@@ -111,7 +111,7 @@
         <td class="small"><%= t.date %></td>
         <td><a class="cardlink" href="<%= fmt.cardUrl(t.name) %>#trades"><%= t.name %></a></td>
         <td><span class="goal <%= t.direction === 'buy' ? 'goal-below' : 'goal-above' %>"><%= t.direction === 'buy' ? 'Bought' : 'Sold' %></span></td>
-        <td><% if (t.set) { %><span class="setcode"><%= t.set %></span><%= t.foil ? ' ✦' : '' %><% } else { %><span class="muted small">—</span><% } %></td>
+        <td><% if (t.set) { %><%- setTag(t.set, { id: t.mtgoId, name: t.name }) %><%= t.foil ? ' ✦' : '' %><% } else { %><span class="muted small">—</span><% } %></td>
         <td class="num"><%= t.qty %></td>
         <td class="num"><%= fmt.tix(t.price) %></td>
         <td class="num"><%= t.price == null ? '—' : fmt.tix(t.price * t.qty) %></td>
@@ -130,7 +130,7 @@
     <ul class="bars">
       <% for (const s of bySet) { %>
         <li>
-          <a href="<%= browse.browseUrl(browse.parseBrowse({ set: s._id || browse.BLANK })) %>" class="setcode"><%= s._id || '—' %></a>
+          <a href="<%= browse.browseUrl(browse.parseBrowse({ set: s._id || browse.BLANK })) %>" class="setcode" data-tip="<%= setName(s._id) || s._id || '—' %>"><%= s._id || '—' %></a>
           <svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect width="<%= Math.max(1, (s.value / maxSet) * 100).toFixed(1) %>" height="8" rx="2"/></svg>
           <span class="num small"><%= fmt.tix(s.value) %></span>
         </li>

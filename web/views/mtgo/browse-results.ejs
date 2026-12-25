@@ -26,7 +26,7 @@
   <% for (const c of list.rows) { %>
     <tr>
       <td><a class="cardlink" href="<%= fmt.cardUrl(c.name) %>"><%= c.name %></a><% if (c.foil) { %> <span class="foil" title="Foil">✦</span><% } %></td>
-      <td><span class="setcode"><%= c.set %></span><% if (c.collectorNumber) { %> <span class="muted small">#<%= c.collectorNumber %></span><% } %></td>
+      <td><%- setTag(c.set, { id: c.mtgoId, rarity: c.rarity }) %><% if (c.collectorNumber) { %> <span class="muted small">#<%= c.collectorNumber %></span><% } %></td>
       <td class="small"><%= c.rarity %></td>
       <td class="num"><%= c.qty %></td>
       <td class="num"><%= fmt.tix(c.price) %></td>

@@ -8,6 +8,14 @@
       t = setTimeout(() => fn(...a), ms);
     };
   };
+  // Set code coloured by rarity, set name on hover (same as lib/setinfo.js renders)
+  function setTag(c) {
+    const span = el('span', `setcode rarity-${c.rarityClass || 'other'}`, c.set || '?');
+    const rarity = { mythic: 'Mythic rare', rare: 'Rare', uncommon: 'Uncommon', common: 'Common' }[c.rarityClass];
+    span.dataset.tip = [c.setName || c.set || '?', rarity].filter(Boolean).join(' · ');
+    return span;
+  }
+
   function el(tag, cls, ...kids) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -106,7 +114,7 @@
           c.label !== undefined
             ? el('span', 'po-name', thumb, el('span', '', c.foil ? el('span', 'foil', '✦ ') : '', c.label || c.name, c.collector ? el('span', 'muted small', ` #${c.collector}`) : ''))
             : el('span', 'po-name', c.name, c.foil ? el('span', 'foil', ' ✦') : ''),
-          el('span', 'setcode', c.set || '?'),
+          setTag(c),
           el('span', 'po-owned muted small', c.owned ? `own ${c.owned}` : ''),
           el('span', 'po-price num', fmt(c.price))
         );
@@ -143,7 +151,7 @@
       input.classList.add('hidden');
       chosen.replaceChildren(
         el('span', 'po-name', c.name, c.foil ? el('span', 'foil', ' ✦ foil') : ''),
-        el('span', 'setcode', c.set || '?'),
+        setTag(c),
         el('span', 'num', fmt(c.price)),
         Object.assign(el('button', 'link small', 'change'), { type: 'button', onclick: clear })
       );

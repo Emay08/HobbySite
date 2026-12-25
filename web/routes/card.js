@@ -26,6 +26,9 @@ function versionLook(mtgoId, i) {
   return {
     label: i ? i.label : '',
     collector: i ? i.collector : '',
+    setName: i ? i.setName || '' : '',
+    // Scryfall has no record of some MTGO-only printings; the page then uses GoatBots' image
+    noScryfall: !i,
     img: {
       small: (i && i.img.small) || null,
       normal: (i && i.img.normal) || scryfall.fallbackImage(mtgoId, 'normal'),
@@ -67,7 +70,8 @@ async function loadVersions(name) {
       ...versionLook(v.mtgoId, info.get(v.mtgoId)),
     };
   });
-  versions.sort((a, b) => (b.qty > 0) - (a.qty > 0) || (b.price ?? -1) - (a.price ?? -1) || a.set.localeCompare(b.set) || a.foil - b.foil);
+  // cheapest first, most expensive last; versions without a price at the bottom
+  versions.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || a.set.localeCompare(b.set) || a.foil - b.foil);
   const displayName = (defs[0] && defs[0].name) || (owned[0] && owned[0].name) || (watch[0] && watch[0].name) || name;
   return { displayName, versions, ownedWithoutId: owned.filter((o) => !o.mtgoId) };
 }
@@ -99,7 +103,9 @@ router.get('/card/:name', async (req, res, next) => {
     const owned = versions.filter((v) => v.qty > 0);
     const flash = req.session.flash || null;
     delete req.session.flash;
+    const heroVersion = [...owned].sort((x, y) => (y.price ?? -1) - (x.price ?? -1))[0] || versions[0] || null;
     res.render('mtgo/card', {
+      bodyClass: 'wide',
       title: displayName,
       name: displayName,
       versions,
@@ -117,10 +123,10 @@ router.get('/card/:name', async (req, res, next) => {
         goatbots: vendors.goatbotsUrl(displayName),
         cardhoarder: `https://www.cardhoarder.com/cards?cardname=${encodeURIComponent(`"${displayName}"`)}`,
         dojo: 'https://www.dojotradebots.com/mtgoPrices',
-        // an owned version's image if you have one (versions are sorted owned-first)
-        scryfallImage: versions.length ? versions[0].img.normal : `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(displayName)}&format=image&version=normal`,
-        scryfallLarge: versions.length ? versions[0].img.large : `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(displayName)}&format=image&version=large`,
-        imageVersion: versions.length ? versions[0].mtgoId : null,
+        // the image of a version you own (the most valuable one), else the cheapest version
+        scryfallImage: heroVersion ? heroVersion.img.normal : `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(displayName)}&format=image&version=normal`,
+        scryfallLarge: heroVersion ? heroVersion.img.large : `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(displayName)}&format=image&version=large`,
+        imageVersion: heroVersion ? heroVersion.mtgoId : null,
       },
       today: new Date().toISOString().slice(0, 10),
       livePricesEnabled: process.env.VENDOR_LIVE_DISABLED !== '1',
@@ -165,13 +171,24 @@ router.get('/api/live', async (req, res, next) => {
   }
 });
 
+// GoatBots' image of a printing Scryfall has no image of (see lib/goatbots.js imageFor)
+router.get('/api/card-image/:id', async (req, res, next) => {
+  try {
+    if (!/^\d{1,9}$/.test(req.params.id)) return res.status(400).json({ error: 'bad id' });
+    const url = await goatbots.imageFor(getDb(), req.params.id);
+    res.set('Cache-Control', 'private, max-age=3600').json({ url });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GoatBots' live prices as GoatBots draws them (see lib/goatbots.js): shapes to show, not numbers.
 router.get('/api/goatbots', async (req, res, next) => {
   try {
     const name = text(req.query.name, 150);
     if (!name) return res.status(400).json({ error: 'name required' });
     if (process.env.VENDOR_LIVE_DISABLED === '1') return res.json({ ok: false, error: 'live prices are turned off' });
-    res.json(await goatbots.livePriceShapes(name));
+    res.json(await goatbots.livePriceShapes(name, { db: getDb() }));
   } catch (err) {
     next(err);
   }

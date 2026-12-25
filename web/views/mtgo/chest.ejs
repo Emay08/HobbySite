@@ -90,7 +90,7 @@
         <table class="table compact">
           <tbody>
           <% for (const a of c.added) { %>
-            <tr <% if (a.mtgoId) { %>data-preview="<%= img(a.mtgoId) %>"<% } %>><td><a href="<%= fmt.cardUrl(a.name) %>"><%= a.name %></a> <span class="setcode"><%= a.set %></span> <span class="muted"><%= a.treatment %></span><%- viaMark(a.via) %></td><td class="small muted"><%= a.newPrinting ? (a.mtgoId ? 'new printing · not graphed' : 'not on GoatBots yet') : '' %></td><td class="num"><%= a.price == null ? '—' : fmt.tix(a.price) %></td></tr>
+            <tr <% if (a.mtgoId) { %>data-preview="<%= img(a.mtgoId) %>"<% } %>><td><a href="<%= fmt.cardUrl(a.name) %>"><%= a.name %></a> <%- setTag(a.set, { id: a.mtgoId, name: a.name }) %> <span class="muted"><%= a.treatment %></span><%- viaMark(a.via) %></td><td class="small muted"><%= a.newPrinting ? (a.mtgoId ? 'new printing · not graphed' : 'not on GoatBots yet') : '' %></td><td class="num"><%= a.price == null ? '—' : fmt.tix(a.price) %></td></tr>
           <% } %>
           </tbody>
         </table>
@@ -147,7 +147,7 @@
         </td>
         <% } %>
         <% if (o) { %>
-          <td class="small" data-preview="<%= img(o.mtgoId) %>"><span class="setcode"><%= o.set %></span><%= o.foil ? ' ✦' : '' %> <span class="muted">×<%= o.qty %></span><br><span class="muted"><%= fmt.tix(o.price) %> last night</span></td>
+          <td class="small" data-preview="<%= img(o.mtgoId) %>"><%- setTag(o.set, { id: o.mtgoId }) %><%= o.foil ? ' ✦' : '' %> <span class="muted">×<%= o.qty %></span><br><span class="muted"><%= fmt.tix(o.price) %> last night</span></td>
           <td class="num gb-cell" data-vendor="goatbots" data-nightly="<%= o.price == null ? '' : o.price %>">…</td>
           <td class="num" data-vendor="dojo">…</td>
           <td class="num" data-vendor="cardhoarder">…</td>
@@ -170,7 +170,7 @@
         </td>
         <td rowspan="<%= span %>" class="small chest-versions">
           <% for (const v of m.versions) { %>
-            <div <% if (v.mtgoId) { %>data-preview="<%= img(v.mtgoId) %>"<% } %> title="<%= v.table %> · <%= v.slots %> slot<%= v.slots === 1 ? '' : 's' %>"><span class="setcode"><%= v.set %></span> <span class="muted"><%= v.treatment %></span><%- viaMark(v.via) %><% if (v.slots > 1) { %> <span class="muted">×<%= v.slots %></span><% } %></div>
+            <div <% if (v.mtgoId) { %>data-preview="<%= img(v.mtgoId) %>"<% } %> title="<%= v.table %> · <%= v.slots %> slot<%= v.slots === 1 ? '' : 's' %>"><%- setTag(v.set, { id: v.mtgoId, name: m.name }) %> <span class="muted"><%= v.treatment %></span><%- viaMark(v.via) %><% if (v.slots > 1) { %> <span class="muted">×<%= v.slots %></span><% } %></div>
           <% } %>
         </td>
         <% } %>
@@ -201,7 +201,7 @@
         <% for (const r of t.cards) { %>
           <tr <% if (r.mtgoId) { %>data-preview="<%= img(r.mtgoId) %>"<% } %>>
             <td><%- mark(r) %><a href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a><% if (r.isNew) { %> <span class="new-badge">new</span><% } %></td>
-            <td class="small"><span class="setcode"><%= r.set %></span> <span class="muted"><%= r.treatment %></span><%- viaMark(r.via) %></td>
+            <td class="small"><%- setTag(r.set, { id: r.mtgoId, name: r.name }) %> <span class="muted"><%= r.treatment %></span><%- viaMark(r.via) %></td>
             <td class="num"><%= r.slots %></td>
             <td class="num"><%= r.price == null ? '—' : fmt.tix(r.price) %></td>
           </tr>
@@ -230,7 +230,7 @@
       <% for (const r of c.removed) { %>
         <tr <% if (r.mtgoId) { %>data-preview="<%= img(r.mtgoId) %>"<% } %>>
           <td><%- mark(r) %><a href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a></td>
-          <td class="small"><span class="setcode"><%= r.set %></span> <span class="muted"><%= r.treatment %></span><%- viaMark(r.via) %></td>
+          <td class="small"><%- setTag(r.set, { id: r.mtgoId, name: r.name }) %> <span class="muted"><%= r.treatment %></span><%- viaMark(r.via) %></td>
           <td class="small muted"><%= r.table %></td>
           <td class="num"><%= r.price == null ? '—' : fmt.tix(r.price) %></td>
         </tr>

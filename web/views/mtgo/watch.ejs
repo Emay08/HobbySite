@@ -71,7 +71,7 @@
         <% if (isShort) { %><td class="drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder">⠿</td><% } %>
         <td>
           <% if (flagged) { %><span title="Moved more than <%= limit %>% today">⚡</span> <% } %><a class="cardlink" href="<%= fmt.cardUrl(r.name) %>"><%= r.name %></a><% if (r.foil) { %> <span class="foil" title="Foil">✦</span><% } %><% if (isShort) { %><%- whyIcon(r.why) %><% } %>
-          <span class="setcode"><%= r.set %></span>
+          <%- setTag(r.set, { id: r.mtgoId, name: r.name }) %>
           <% if (r.owned) { %><span class="tag">own <%= r.owned %></span><% } %>
           <% if (r.autoAdded) { %><span class="tag" title="Added automatically by the Treasure Chest / reprint watchers">auto</span><% } %>
         </td>

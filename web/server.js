@@ -47,6 +47,11 @@ async function main() {
   // custom domain via the Cloudflare Worker (no-op unless PUBLIC_HOST + PROXY_SECRET are set)
   app.use(require('./lib/proxy').proxyMiddleware());
   app.locals.fmt = require('./lib/format');
+  // set codes coloured by rarity with the set's name on hover, on every page (lib/setinfo.js)
+  const setinfo = require('./lib/setinfo');
+  app.locals.setTag = setinfo.setTag;
+  app.locals.setName = setinfo.setName;
+  await Promise.race([setinfo.start(db.getDb), new Promise((r) => setTimeout(r, 5000))]);
 
   app.use(
     helmet({
@@ -55,7 +60,7 @@ async function main() {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'"],
-          imgSrc: ["'self'", 'data:', 'https://api.scryfall.com', 'https://cards.scryfall.io'], // card art
+          imgSrc: ["'self'", 'data:', 'https://api.scryfall.com', 'https://cards.scryfall.io', 'https://www.goatbots.com'], // card art (GoatBots' for MTGO-only printings)
           formAction: ["'self'"],
           upgradeInsecureRequests: isProd ? [] : null,
         },

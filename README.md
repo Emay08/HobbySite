@@ -41,6 +41,7 @@ hobbymini (home PC) – "Vault home runner" scheduled task (functions/scripts/ho
 | `monitor_state` | functions            | Each watcher's state: last run, last error, schedule |
 | `tc_snapshots`  | functions/treasureChest | Parsed copies of the Treasure Chest page (last 30 changes) |
 | `reprint_seen`  | functions/spoilerWatch  | Scryfall printing IDs the reprint watch has already looked at |
+| `gb_stock`      | web                  | GoatBots stock spot samples: version, level (high / medium / low / out), how widely stocked ("All Bots", "Most Bots"…), time. Recorded whenever the site loads a GoatBots card page (card pages, the short-term list, the chest page); an unchanged reading within 6 hours isn't stored again |
 | `ch_prices`     | functions/priceSync  | Cardhoarder's sell price per MTGO id, nightly from MTGJSON (no buy prices: MTGJSON has none for Cardhoarder) |
 | `vendor_requests` | web + home runner | Cardhoarder lookups waiting for / answered by the home runner (kept a day) |
 | `prp_snapshots` | functions/watchers      | Every version of the Player Reward Pack contents |
@@ -96,6 +97,10 @@ MTGO client → **Collection** → select all cards in your full collection → 
 Only drop the MTGO export here: a GoatBots trade history is refused (it would otherwise be read as a collection of the cards in your trades). If the stored collection is ever wrong, tick **Start fresh** before uploading: the upload becomes the new starting point, recorded collection changes are cleared and open unconfirmed buys/sells are dismissed, instead of thousands of bogus changes being measured against the wrong collection.
 
 MTGO's own CSV export isn't quite valid CSV: after a card name with an accented letter (Márton Stromgald, Nazgûl…) it drops the line break, and quotes inside names aren't escaped (`"Henzie "Toolbox" Torre"`). The upload reads MTGO exports record by record to cope with both, and counts sideboarded copies too.
+
+### Set codes and card images (every page)
+- **Set codes** are coloured by the card's rarity, like GoatBots' set icons (dark orange mythic, gold rare, silver uncommon, grey common), and hovering one shows the set's full name and the rarity (`web/lib/setinfo.js`: rarities from GoatBots' card list in memory, set names from Scryfall's set list, fetched at most weekly).
+- **Card images** come from Scryfall by MTGO ID. For MTGO-only printings Scryfall doesn't have (retro frames of modern cards, for example), the page asks the site for GoatBots' image of that exact version (`/mtgo/api/card-image/:id`, which reads the card's GoatBots page and remembers the answer in `card_images`), and uses it for the thumbnail and the hover preview.
 
 ### Card search
 The search box in the top bar (press `/` to jump to it) suggests card names as you type, in this order: your short-term watch list, long-term watch list, your collection, then every card on MTGO; within each group exact matches come first, then names starting with what you typed, then names containing it. Enter (or clicking a suggestion) opens that card's page. The names are kept in memory on the web server, so each lookup takes a few milliseconds; the list refreshes every 10 minutes and immediately after you change a watch list or upload your collection.
@@ -158,7 +163,8 @@ Items move between the short- and long-term lists with one click. Charts start f
 Click any card name (collection, watch lists, targets, swaps) to open its page:
 
 - **Images and versions**: the image at the top is a version you own (if any); click any row in *All versions* to show that version instead. Hover any card image or version thumbnail (also in the watch-list / target / swap pickers) to see it full size next to the mouse. Each version is labelled from Scryfall — *Regular*, *Borderless · Showcase*, *Extended art*, *Retro frame*… plus its collector number — looked up by MTGO ID (one request per card, cached 30 days in `scryfall_cards`).
-- **All versions** on MTGO with: GoatBots' **live** buy and sell prices (shown as GoatBots draws them, see *Your cards in the chest*); GoatBots' daily price (last night's average sell price, with 1-day change and a 90-day chart for tracked versions); **live** Cardhoarder and Dojo sell / buy prices and stock; the best offer in each row highlighted; *Short* / *Long* buttons to add or remove that version from either watch list.
+- **All versions** on MTGO, **cheapest first**. Each version shows its set code, ✦ for foil and Scryfall's version description (*Borderless · Showcase*, *Retro frame*…), with the collector number and MTGO ID underneath. Then **Buy / Sell / Stock**, one column each with a line per bot (GoatBots, Cardhoarder, Dojo): GoatBots' prices as they draw them, matched to the exact version (when two of GoatBots' versions can't be told apart, both prices are shown, with GoatBots' names in the tooltip), and GoatBots' stock level (High / Medium / Low / Out; hover for how widely it's stocked). Then GoatBots' daily price (last night's average sell price, with 1-day change and a 90-day chart for tracked versions); **live** Cardhoarder and Dojo sell / buy prices and stock; the best offer in each row highlighted; *Short* / *Long* buttons to add or remove that version from either watch list.
+- **Treasure Chest** history for the card sits below the trade history.
 - **Trade history**: a log you fill in (bought / sold, version, quantity, tix each, with whom) with totals, plus the quantity changes recorded by each collection upload. Trades you logged by hand have an **edit** link (e.g. to add the version later); GoatBots imports and spreadsheet entries are rebuilt from their sources, so they aren't editable.
 
 Where the prices come from:

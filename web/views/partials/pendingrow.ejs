@@ -2,7 +2,7 @@
 <tr class="pending-row">
   <% if (typeof bulk !== 'undefined' && bulk) { %><td><input type="checkbox" name="ids" value="<%= p._id %>" form="bulk-dismiss" aria-label="Select <%= p.name %>"></td><% } %>
   <% if (showName) { %><td><a class="cardlink" href="<%= fmt.cardUrl(p.name) %>"><%= p.name %></a></td><% } %>
-  <td><span class="setcode"><%= p.set || '?' %></span><%= p.foil ? ' ✦' : '' %></td>
+  <td><%- setTag(p.set || '?', { id: p.mtgoId, name: p.name }) %><%= p.foil ? ' ✦' : '' %></td>
   <td class="num"><span class="<%= p.direction === 'buy' ? 'up' : 'down' %>"><%= p.direction === 'buy' ? '+' : '−' %><%= p.remaining %></span><% if (p.remaining !== p.qty) { %><span class="muted small block">of <%= p.qty %></span><% } %></td>
   <td class="small nowrap"><%= p.minDate ? fmt.date(p.minDate) : 'before' %> – <%= fmt.date(p.maxDate) %></td>
   <td class="pending-form-cell">

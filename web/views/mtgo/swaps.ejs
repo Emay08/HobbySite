@@ -47,13 +47,13 @@
       <tr class="<%= r.good ? 'row-good' : '' %>">
         <td class="strong"><a class="cardlink" href="<%= fmt.cardUrl(r.ownedCard.name) %>"><%= r.ownedCard.name %></a><% if (r.qty > 1) { %> <span class="muted small">×<%= r.qty %></span><% } %></td>
         <td>
-          <span class="setcode"><%= r.ownedCard.set %></span><% if (r.ownedCard.foil) { %> <span class="foil">✦</span><% } %>
+          <%- setTag(r.ownedCard.set, { id: r.ownedCard.mtgoId, rarity: r.ownedCard.rarity }) %><% if (r.ownedCard.foil) { %> <span class="foil">✦</span><% } %>
           <span class="num small block"><%= fmt.tix(r.ownedPrice) %></span>
           <% if (!r.ownedQty) { %><span class="small down block">not in collection</span><% } %>
         </td>
         <td class="muted">→</td>
         <td>
-          <span class="setcode"><%= r.wantedCard.set %></span><% if (r.wantedCard.foil) { %> <span class="foil">✦</span><% } %>
+          <%- setTag(r.wantedCard.set, { id: r.wantedCard.mtgoId, rarity: r.wantedCard.rarity }) %><% if (r.wantedCard.foil) { %> <span class="foil">✦</span><% } %>
           <span class="num small block"><%= fmt.tix(r.wantedPrice) %></span>
         </td>
         <td class="num">

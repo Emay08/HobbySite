@@ -31,49 +31,42 @@
 <section class="card">
   <div class="section-head">
     <h3>All versions</h3>
-    <span class="small muted">GoatBots = last night's average sell price · Cardhoarder &amp; Dojo = live · <em>sell</em> is what you'd pay, <em>buy</em> is what they'd pay you</span>
+    <span class="small muted">cheapest first · <em>daily</em> = GoatBots' average sell price last night · Buy / Sell / Stock are live for each bot: <em>buy</em> is what they'd pay you, <em>sell</em> what you'd pay · GoatBots' prices are shown as they draw them</span>
   </div>
   <div class="table-scroll">
   <table class="table compact versions">
     <thead>
       <tr>
-        <th rowspan="2">Version</th><th rowspan="2" class="num">Own</th>
-        <th class="num" rowspan="2">GoatBots<br><span class="muted small">daily</span></th>
-        <th rowspan="2">90 days</th>
-        <th colspan="2" class="vendor-col" title="Live, exactly as GoatBots draws it on their site">GoatBots <span class="muted small">live</span></th>
-        <th colspan="3" class="vendor-col">Cardhoarder</th>
-        <th colspan="3" class="vendor-col">Dojo</th>
-        <th rowspan="2">Watch</th>
-      </tr>
-      <tr>
-        <th class="num">Sell</th><th class="num">Buy</th>
-        <th class="num">Sell</th><th class="num">Buy</th><th class="num">Stock</th>
-        <th class="num">Sell</th><th class="num">Buy</th><th class="num">Stock</th>
+        <th>Version</th><th class="num">Own</th>
+        <th class="num">Daily</th>
+        <th>90 days</th>
+        <th class="vendor-names"><span class="sr-only">Bot</span></th>
+        <th class="num">Buy</th><th class="num">Sell</th><th class="num">Stock</th>
+        <th>Watch</th>
       </tr>
     </thead>
     <tbody>
     <% for (const v of versions) { const d = fmt.pct(v.d1); %>
-      <tr data-version="<%= v.mtgoId %>" data-set="<%= v.set %>" data-foil="<%= v.foil ? 1 : 0 %>" data-collector="<%= v.collector || '' %>" data-img="<%= v.img.normal %>" data-large="<%= v.img.large %>"
+      <tr data-version="<%= v.mtgoId %>" data-set="<%= v.set %>" data-foil="<%= v.foil ? 1 : 0 %>" data-collector="<%= v.collector || '' %>" data-img="<%= v.img.normal %>" data-large="<%= v.img.large %>" <%= v.noScryfall ? 'data-no-scryfall=1' : '' %>
           class="version-row <%= v.qty ? 'row-owned' : '' %> <%= v.mtgoId === links.imageVersion ? 'selected' : '' %>" title="Show this version's image">
-        <td class="version-cell">
+        <td class="version-cell"><div class="ver-wrap">
           <% if (v.img.small) { %><img class="ver-thumb" src="<%= v.img.small %>" data-preview="<%= v.img.large %>" alt="" loading="lazy" referrerpolicy="no-referrer"><% } else { %><span class="ver-thumb ver-thumb-none" data-preview="<%= v.img.large %>"></span><% } %>
           <span class="ver-text">
-            <span><span class="setcode"><%= v.set %></span><% if (v.foil) { %> <span class="foil">✦ foil</span><% } %> <%= v.label || '' %></span>
-            <span class="muted small block"><%= v.rarity %><%= v.collector ? ' · #' + v.collector : '' %> · MTGO <%= v.mtgoId %></span>
+            <%- setTag(v.set, { id: v.mtgoId, rarity: v.rarity }) %><% if (v.foil) { %> <span class="foil" title="Foil">✦</span><% } %>
+            <span class="ver-label"><%= v.label || '' %></span>
+            <span class="ver-ids small muted"><% if (v.collector) { %><span title="Collector number">#<%= v.collector %></span> · <% } %><span title="MTGO ID"><%= v.mtgoId %></span></span>
+            <% for (const t of v.targets) { %><a class="tag" href="/mtgo/targets" title="Price target">🎯 <%= t.direction === 'below' ? '≤' : '≥' %> <%= t.target %></a><% } %>
           </span>
-          <% for (const t of v.targets) { %><a class="tag" href="/mtgo/targets" title="Price target">🎯 <%= t.direction === 'below' ? '≤' : '≥' %> <%= t.target %></a><% } %>
-        </td>
+        </div></td>
         <td class="num strong"><%= v.qty || '' %></td>
         <td class="num"><%= fmt.tix(v.price) %><% if (v.d1 != null) { %><span class="small block <%= d.cls %>"><%= d.text %></span><% } %></td>
         <td><% if (v.history.length > 1) { %><%- include('../partials/spark', { points: v.history }) %><% } %></td>
-        <td class="num gb-cell" data-gb-name="<%= name %>" data-gb-set="<%= v.set %>" data-gb-foil="<%= v.foil ? 1 : 0 %>" data-gb-label="<%= v.label || '' %>" data-gb-field="sell">…</td>
-        <td class="num gb-cell" data-gb-name="<%= name %>" data-gb-set="<%= v.set %>" data-gb-foil="<%= v.foil ? 1 : 0 %>" data-gb-label="<%= v.label || '' %>" data-gb-field="buy">…</td>
-        <td class="num live" data-vendor="cardhoarder" data-field="sell">…</td>
-        <td class="num live" data-vendor="cardhoarder" data-field="buy">…</td>
-        <td class="num live small" data-vendor="cardhoarder" data-field="stock">…</td>
-        <td class="num live" data-vendor="dojo" data-field="sell">…</td>
-        <td class="num live" data-vendor="dojo" data-field="buy">…</td>
-        <td class="num live small" data-vendor="dojo" data-field="stock">…</td>
+        <td class="vendor-names small muted"><div class="vrow">GoatBots</div><div class="vrow">Cardhoarder</div><div class="vrow">Dojo</div></td>
+        <% const esc = (x) => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+           const gb = (field) => `data-gb-name="${esc(name)}" data-gb-set="${esc(v.set)}" data-gb-foil="${v.foil ? 1 : 0}" data-gb-label="${esc(v.label)}" data-gb-field="${field}"`; %>
+        <td class="num vstack"><div class="vrow gb-cell" <%- gb('buy') %>>…</div><div class="vrow live" data-vendor="cardhoarder" data-field="buy">…</div><div class="vrow live" data-vendor="dojo" data-field="buy">…</div></td>
+        <td class="num vstack"><div class="vrow gb-cell" <%- gb('sell') %>>…</div><div class="vrow live" data-vendor="cardhoarder" data-field="sell">…</div><div class="vrow live" data-vendor="dojo" data-field="sell">…</div></td>
+        <td class="num vstack small"><div class="vrow gb-cell" <%- gb('stock') %>>…</div><div class="vrow live" data-vendor="cardhoarder" data-field="stock">…</div><div class="vrow live" data-vendor="dojo" data-field="stock">…</div></td>
         <td class="watch-buttons">
           <% for (const list of ['short', 'long']) { const on = v.lists.includes(list); %>
             <form method="post" action="/mtgo/card/<%= encodeURIComponent(name) %>/watch">
@@ -90,42 +83,7 @@
 </section>
 
 <% if (chest.periods.length || chest.events.length) { %>
-<section class="card" id="chest">
-  <div class="section-head">
-    <h3>Treasure Chest</h3>
-    <a class="small" href="/mtgo/tc">All updates →</a>
-  </div>
-  <% if (chest.current.length) { %><p class="small"><span class="pill pill-near">In the chest now</span> <%= chest.current.map((p) => p.set + (p.treatment ? ' ' + p.treatment : '')).join(' · ') %></p><% } %>
-  <% if (chest.periods.length) { %>
-    <table class="table compact">
-      <thead><tr><th>Version</th><th>Added</th><th>Removed</th><th class="num">Updates</th><th class="num">Max slots</th></tr></thead>
-      <tbody>
-      <% for (const p of chest.periods) { %>
-        <tr>
-          <td><span class="setcode"><%= p.set %></span> <span class="small muted"><%= p.treatment || (p.from < '2024-06-04' ? 'version not recorded' : '') %></span></td>
-          <td class="small"><a href="/mtgo/tc/<%= p.from %>"><%= fmt.date(p.from) %></a><% if (p.from === chest.firstRecorded) { %> <span class="muted" title="Your records start here; it may have been in the chest earlier">or earlier</span><% } %></td>
-          <td class="small"><% if (p.to) { %><a href="/mtgo/tc/<%= p.to %>"><%= fmt.date(p.to) %></a><% } else { %><span class="muted">still in</span><% } %></td>
-          <td class="num"><%= p.updates %></td>
-          <td class="num"><%= p.maxSlots %></td>
-        </tr>
-      <% } %>
-      </tbody>
-    </table>
-  <% } else { %>
-    <p class="small muted">Mentioned in <%= chest.events.length %> changelist<%= chest.events.length === 1 ? '' : 's' %>; full chest contents haven't been rebuilt yet (see <a href="/mtgo/tc">Treasure Chest history</a>).</p>
-  <% } %>
-  <details class="small">
-    <summary><%= chest.events.length %> changelist entr<%= chest.events.length === 1 ? 'y' : 'ies' %></summary>
-    <table class="table compact">
-      <thead><tr><th>Update</th><th>Version</th><th class="num">Slots</th></tr></thead>
-      <tbody>
-      <% for (const e of chest.events) { %>
-        <tr><td><a href="/mtgo/tc/<%= e.date %>"><%= fmt.date(e.date) %></a></td><td><span class="setcode"><%= e.set %></span> <span class="muted"><%= e.treatment %></span></td><td class="num"><%= e.from %> → <%= e.to %></td></tr>
-      <% } %>
-      </tbody>
-    </table>
-  </details>
-</section>
+
 <% } %>
 
 <section class="card" id="trades">
@@ -167,7 +125,7 @@
         <tr>
           <td class="small"><% if (t.date) { %><%= t.date %><% } else { %><span title="No date in the spreadsheet; the range comes from neighbouring entries that match GoatBots trades"><%= t.dateFrom ? fmt.date(t.dateFrom) : 'before' %> – <%= t.dateTo ? fmt.date(t.dateTo) : '?' %></span><% } %></td>
           <td><span class="goal <%= t.direction === 'buy' ? 'goal-below' : 'goal-above' %>"><%= t.direction === 'buy' ? 'Bought' : 'Sold' %></span></td>
-          <td><% if (t.set) { %><span class="setcode"><%= t.set %></span><%= t.foil ? ' ✦' : '' %><% } else { %><span class="muted small">—</span><% } %></td>
+          <td><% if (t.set) { %><%- setTag(t.set, { id: t.mtgoId, name }) %><%= t.foil ? ' ✦' : '' %><% } else { %><span class="muted small">—</span><% } %></td>
           <td class="num"><%= t.qty %></td>
           <td class="num"><%= fmt.tix(t.price) %></td>
           <td class="num"><%= t.price == null ? '—' : fmt.tix(t.price * t.qty) %></td>
@@ -214,7 +172,7 @@
       <% for (const c of changes) { %>
         <tr>
           <td class="small"><%= fmt.dateTime(c.at) %></td>
-          <td><span class="setcode"><%= c.set || '?' %></span><%= c.foil ? ' ✦' : '' %></td>
+          <td><%- setTag(c.set || '?', { id: c.mtgoId, name }) %><%= c.foil ? ' ✦' : '' %></td>
           <td class="num"><%= c.from %></td>
           <td class="num"><%= c.to %></td>
           <td class="num <%= c.change > 0 ? 'up' : 'down' %>"><%= c.change > 0 ? '+' : '' %><%= c.change %></td>
@@ -225,6 +183,43 @@
   <% } else { %>
     <p class="small muted">None yet. From now on, each CSV upload records how many copies of each version came and went.</p>
   <% } %>
+</section>
+
+<section class="card" id="chest">
+  <div class="section-head">
+    <h3>Treasure Chest</h3>
+    <a class="small" href="/mtgo/tc">All updates →</a>
+  </div>
+  <% if (chest.current.length) { %><p class="small"><span class="pill pill-near">In the chest now</span> <%= chest.current.map((p) => p.set + (p.treatment ? ' ' + p.treatment : '')).join(' · ') %></p><% } %>
+  <% if (chest.periods.length) { %>
+    <table class="table compact">
+      <thead><tr><th>Version</th><th>Added</th><th>Removed</th><th class="num">Updates</th><th class="num">Max slots</th></tr></thead>
+      <tbody>
+      <% for (const p of chest.periods) { %>
+        <tr>
+          <td><%- setTag(p.set, { name }) %> <span class="small muted"><%= p.treatment || (p.from < '2024-06-04' ? 'version not recorded' : '') %></span></td>
+          <td class="small"><a href="/mtgo/tc/<%= p.from %>"><%= fmt.date(p.from) %></a><% if (p.from === chest.firstRecorded) { %> <span class="muted" title="Your records start here; it may have been in the chest earlier">or earlier</span><% } %></td>
+          <td class="small"><% if (p.to) { %><a href="/mtgo/tc/<%= p.to %>"><%= fmt.date(p.to) %></a><% } else { %><span class="muted">still in</span><% } %></td>
+          <td class="num"><%= p.updates %></td>
+          <td class="num"><%= p.maxSlots %></td>
+        </tr>
+      <% } %>
+      </tbody>
+    </table>
+  <% } else { %>
+    <p class="small muted">Mentioned in <%= chest.events.length %> changelist<%= chest.events.length === 1 ? '' : 's' %>; full chest contents haven't been rebuilt yet (see <a href="/mtgo/tc">Treasure Chest history</a>).</p>
+  <% } %>
+  <details class="small">
+    <summary><%= chest.events.length %> changelist entr<%= chest.events.length === 1 ? 'y' : 'ies' %></summary>
+    <table class="table compact">
+      <thead><tr><th>Update</th><th>Version</th><th class="num">Slots</th></tr></thead>
+      <tbody>
+      <% for (const e of chest.events) { %>
+        <tr><td><a href="/mtgo/tc/<%= e.date %>"><%= fmt.date(e.date) %></a></td><td><%- setTag(e.set, { name }) %> <span class="muted"><%= e.treatment %></span></td><td class="num"><%= e.from %> → <%= e.to %></td></tr>
+      <% } %>
+      </tbody>
+    </table>
+  </details>
 </section>
 <p class="small muted attribution">Card image from <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a>.</p>
 <script src="/static/card.js?v=<%= assetV %>" defer></script>

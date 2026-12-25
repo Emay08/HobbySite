@@ -109,7 +109,7 @@
         <% for (const side of [got, gave]) { %>
           <td class="small">
             <% for (const i of itemList(side)) { %>
-              <div><%= i.qty %>× <a class="cardlink" href="<%= fmt.cardUrl(i.name) %>"><%= i.name %></a> <span class="setcode"><%= i.set %></span><%= i.foil ? ' ✦' : '' %> <% if (i.price != null) { %><span class="muted">@ <%= i.price %></span><% } %></div>
+              <div><%= i.qty %>× <a class="cardlink" href="<%= fmt.cardUrl(i.name) %>"><%= i.name %></a> <%- setTag(i.set, { id: i.mtgoId, name: i.name }) %><%= i.foil ? ' ✦' : '' %> <% if (i.price != null) { %><span class="muted">@ <%= i.price %></span><% } %></div>
             <% } %>
             <% if (tickets(side)) { %><div class="muted"><%= tickets(side) %> Event Ticket<%= tickets(side) === 1 ? '' : 's' %></div><% } %>
           </td>
