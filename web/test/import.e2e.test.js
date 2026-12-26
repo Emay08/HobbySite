@@ -257,7 +257,7 @@ test('spreadsheet import end to end', { skip: !URI && 'TEST_MONGODB_URI not set'
     // one row per version you own (the VMA copies, not the UMA one in the chest), with live buy cells
     assert.match(page, /<tbody class="sell-group" data-name="Ancient Tomb">/);
     assert.match(page, /data-mtgo="80001" data-set="VMA" data-foil="0" data-collector="" data-qty="3"/);
-    assert.match(page, /<span class="setcode">VMA<\/span> <span class="muted">×3<\/span><br><span class="muted">4\.50 tix last night<\/span>/);
+    assert.match(page, /<span class="setcode rarity-rare" data-tip="VMA · Rare" aria-label="VMA">VMA<\/span> <span class="muted">×3<\/span><br><span class="muted">4\.50 tix last night<\/span>/);
     assert.match(page, /data-vendor="goatbots" data-nightly="4\.5">…<\/td>\s*<td class="num" data-vendor="dojo">…<\/td>\s*<td class="num" data-vendor="cardhoarder">…<\/td>/);
     assert.doesNotMatch(page, /best of Dojo|sell-total|data-best/);
     assert.match(page, /\/static\/sell\.js/);
