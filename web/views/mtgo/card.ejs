@@ -63,7 +63,7 @@
         <td><% if (v.history.length > 1) { %><%- include('../partials/spark', { points: v.history }) %><% } %></td>
         <td class="vendor-names small muted"><div class="vrow">GoatBots</div><div class="vrow">Cardhoarder</div><div class="vrow">Dojo</div></td>
         <% const esc = (x) => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-           const gb = (field) => `data-gb-name="${esc(name)}" data-gb-set="${esc(v.set)}" data-gb-foil="${v.foil ? 1 : 0}" data-gb-label="${esc(v.label)}" data-gb-field="${field}"`; %>
+           const gb = (field) => `data-gb-name="${esc(name)}" data-gb-set="${esc(v.set)}" data-gb-foil="${v.foil ? 1 : 0}" data-gb-label="${esc(v.label)}" data-gb-id="${esc(v.mtgoId)}" data-gb-field="${field}"`; %>
         <td class="num vstack"><div class="vrow gb-cell" <%- gb('buy') %>>…</div><div class="vrow live" data-vendor="cardhoarder" data-field="buy">…</div><div class="vrow live" data-vendor="dojo" data-field="buy">…</div></td>
         <td class="num vstack"><div class="vrow gb-cell" <%- gb('sell') %>>…</div><div class="vrow live" data-vendor="cardhoarder" data-field="sell">…</div><div class="vrow live" data-vendor="dojo" data-field="sell">…</div></td>
         <td class="num vstack small"><div class="vrow gb-cell" <%- gb('stock') %>>…</div><div class="vrow live" data-vendor="cardhoarder" data-field="stock">…</div><div class="vrow live" data-vendor="dojo" data-field="stock">…</div></td>

@@ -2,7 +2,7 @@
 // site copies their price pictures and never reads them). Fills every element with
 // data-gb-name, data-gb-set, data-gb-foil and data-gb-field ("buy" or "sell"); an optional
 // data-gb-label (e.g. "Japanese") picks between GoatBots' versions in the same set and
-// finish. One card's GoatBots page at a time; the server spaces them 3 seconds apart.
+// finish, and data-gb-id (the MTGO ID) tells versions apart. One card's GoatBots page at a time; the server spaces them 3 seconds apart.
 (function () {
   const cells = Array.from(document.querySelectorAll('[data-gb-name]'));
   if (!cells.length) return;
@@ -25,32 +25,78 @@
   // none left means their regular version
   const variantWords = (r) => words(r.variant).filter((w) => w !== 'foil' && w !== 'regular');
 
-  /** GoatBots' version(s) for this row: same set and finish, narrowed by the version label. */
-  function pick(rows, el) {
-    const set = String(el.dataset.gbSet || '').toUpperCase();
-    const foil = el.dataset.gbFoil === '1';
-    let cands = rows.filter((r) => r.set === set && r.foil === foil);
-    // with no version label (Scryfall doesn't know the printing) there's nothing to go on: show each
-    if (cands.length > 1 && words(el.dataset.gbLabel).length) {
-      const label = new Set(words(el.dataset.gbLabel).map((w) => w.replace(/s$/, '')));
-      const has = (w) => label.has(w.replace(/s$/, ''));
-      // every one of GoatBots' words is in our label; prefer the one that explains the most of it
-      const fits = cands.filter((r) => variantWords(r).every(has)).sort((a, b) => variantWords(b).length - variantWords(a).length);
-      if (fits.length && (fits.length === 1 || variantWords(fits[0]).length > variantWords(fits[1]).length)) cands = [fits[0]];
+  const labelSet = (label) => new Set(words(label).map((w) => w.replace(/s$/, '')));
+  const fits = (r, label) => variantWords(r).every((w) => label.has(w.replace(/s$/, '')));
+
+  /**
+   * Matches GoatBots' rows to every version of one card on the page at once, so two versions
+   * in the same set and finish ("Foil Borderless" and "Foil First Place") each get their own
+   * row: a version takes the row that explains the most of its label, a row two versions both
+   * want stays open, and a single version left with a single row takes it. Returns
+   * Map(version key → rows); more than one row means they couldn't be told apart.
+   */
+  function assign(rows, els) {
+    const groups = new Map(); // "SET|foil" → Map(version key → label words)
+    const keyOf = (el) => el.dataset.gbId || `${el.dataset.gbSet}|${el.dataset.gbFoil}|${el.dataset.gbLabel || ''}`;
+    for (const el of els) {
+      const g = `${String(el.dataset.gbSet || '').toUpperCase()}|${el.dataset.gbFoil === '1' ? 1 : 0}`;
+      if (!groups.has(g)) groups.set(g, new Map());
+      groups.get(g).set(keyOf(el), labelSet(el.dataset.gbLabel));
     }
-    return cands;
+    const out = new Map();
+    for (const [g, versions] of groups) {
+      const [set, foil] = g.split('|');
+      let free = rows.filter((r) => r.set === set && r.foil === (foil === '1'));
+      let open = [...versions.keys()];
+      if (free.length <= 1) {
+        for (const k of open) out.set(k, free);
+        continue;
+      }
+      for (let progress = true; progress && open.length && free.length; ) {
+        progress = false;
+        const claims = new Map(); // row → version keys that want it
+        for (const k of open) {
+          const label = versions.get(k);
+          if (!label.size) continue;
+          const f = free.filter((r) => fits(r, label)).sort((a, b) => variantWords(b).length - variantWords(a).length);
+          if (f.length && (f.length === 1 || variantWords(f[0]).length > variantWords(f[1]).length)) {
+            if (!claims.has(f[0])) claims.set(f[0], []);
+            claims.get(f[0]).push(k);
+          }
+        }
+        for (const [row, ks] of claims) {
+          if (ks.length !== 1) continue;
+          out.set(ks[0], [row]);
+          open = open.filter((k) => k !== ks[0]);
+          free = free.filter((r) => r !== row);
+          progress = true;
+        }
+        if (open.length === 1 && free.length === 1) {
+          out.set(open[0], free);
+          open = [];
+          progress = true;
+        }
+      }
+      // whatever is left: the rows that still fit the label (or all that are left)
+      for (const k of open) {
+        const label = versions.get(k);
+        const f = label.size ? free.filter((r) => fits(r, label)) : [];
+        out.set(k, f.length ? f : free);
+      }
+    }
+    return { out, keyOf };
   }
 
   const LEVEL = { high: 'High', medium: 'Medium', low: 'Low', out: 'Out' };
 
-  function fill(el, data) {
+  function fill(el, data, match) {
     el.textContent = '';
     if (!data.ok) {
       el.textContent = '!';
       el.title = data.error || 'no answer from GoatBots';
       return;
     }
-    const cands = pick(data.rows, el);
+    const cands = match.out.get(match.keyOf(el)) || [];
     if (!cands.length) {
       el.textContent = '—';
       el.title = 'Not on GoatBots';
@@ -59,21 +105,25 @@
     const field = ['sell', 'stock'].includes(el.dataset.gbField) ? el.dataset.gbField : 'buy';
     // Rows that couldn't be told apart (rare) show each price, with GoatBots' name in the tooltip
     const names = cands.map((c) => c.label).join(' / ');
-    for (const c of cands) {
-      const line = document.createElement(cands.length > 1 ? 'div' : 'span');
+    // (side by side on one line, so they never spill into the row below)
+    cands.forEach((c, i) => {
+      if (i) el.append(Object.assign(document.createElement('span'), { className: 'gb-or muted', textContent: ' / ' }));
+      const line = document.createElement('span');
       line.className = 'gb-line';
       if (cands.length > 1) line.title = c.label;
       if (field === 'stock') {
         const st = c.stock || {};
         const span = document.createElement('span');
         span.className = 'gb-stock lvl-' + (st.level || 'none');
-        span.textContent = LEVEL[st.level] || '—';
-        span.title = `GoatBots stock: ${LEVEL[st.level] || 'unknown'}${st.bots ? ' · ' + st.bots : ''}`;
+        // GoatBots publishes a level and how many of its bots hold the card, not a count
+        const spread = (String(st.bots || '').match(/^(All|Most|Several|Few) Bots$/i) || [])[1];
+        span.textContent = (LEVEL[st.level] || '—') + (spread && cands.length === 1 ? ` · ${spread.toLowerCase()} bots` : '');
+        span.title = `GoatBots stock: ${LEVEL[st.level] || 'unknown'}${st.bots ? ' · ' + st.bots : ''} (GoatBots doesn't publish a count)`;
         line.append(span);
       } else if (c[field] && c[field].svg) line.append(shape(c[field].svg));
       else line.append((c[field] && c[field].text) || '—');
       el.append(line);
-    }
+    });
     if (field !== 'stock') el.title = `GoatBots ${field === 'buy' ? 'buys at (what they pay you)' : 'sells at'}, live, as drawn on their site${cands.length > 1 ? ` (couldn't tell apart: ${names})` : ''}`;
     if (cands.length === 1 && cands[0].img) useGoatbotsImage(el.closest('tr'), cands[0].img);
   }
@@ -141,7 +191,8 @@
       } catch (err) {
         data = { ok: false, error: 'no answer' };
       }
-      for (const el of els) fill(el, data);
+      const match = data.ok ? assign(data.rows || [], els) : null;
+      for (const el of els) fill(el, data, match);
     }
   })();
 })();

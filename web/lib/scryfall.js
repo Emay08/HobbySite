@@ -3,7 +3,10 @@
  * number, and a short label telling look-alike versions apart ("Borderless · Showcase",
  * "Extended art", "Regular").
  *
- * One POST to /cards/collection per 75 IDs (Scryfall matches foil MTGO IDs too). Results
+ * One POST to /cards/collection per 75 IDs (Scryfall matches foil MTGO IDs too). IDs it
+ * doesn't know are tried once more by set and collector number (from GoatBots' card
+ * definitions), because Scryfall often files an MTGO-only foil under its non-foil ID only:
+ * SPG Chrome Mox #102 is 137647 there, while the foil you own is 137648. Results
  * are cached in `scryfall_cards` for 30 days; IDs Scryfall doesn't know for 7 days.
  * Lookups fail soft: a page still renders without labels/images if Scryfall is slow or down.
  */
@@ -35,11 +38,12 @@ const PROMO_TYPES = {
   japanshowcase: 'Japanese showcase',
   prerelease: 'Prerelease',
   promopack: 'Promo pack',
+  firstplacefoil: 'First Place',
 };
 
 const LANGS = { ja: 'Japanese', de: 'German', fr: 'French', it: 'Italian', es: 'Spanish', pt: 'Portuguese', ru: 'Russian', ko: 'Korean', zhs: 'Chinese', zht: 'Chinese', ph: 'Phyrexian' };
 // bump when the label wording changes, so cached labels are fetched again
-const CACHE_V = 2;
+const CACHE_V = 3;
 
 /** "Borderless · Showcase", "Retro frame", "Japanese", "Regular"… */
 function variantLabel(c) {
@@ -81,6 +85,46 @@ function mapResults(ids, data) {
   return out;
 }
 
+/** "152/306" → "152"; "/1158" or "" → null (no usable number). */
+const collectorOf = (v) => {
+  const n = String(v || '').split('/')[0].trim();
+  return /^[0-9a-z★-]+$/i.test(n) ? n.toLowerCase() : null;
+};
+
+/**
+ * Second chance for IDs Scryfall didn't match by MTGO ID: the printing with the same set code
+ * and collector number, if its name matches and it comes in that finish.
+ */
+async function bySetNumber(ids, hints, fetchImpl, timeoutMs) {
+  const out = new Map();
+  const asks = [];
+  for (const id of ids) {
+    const h = hints.get(id);
+    const num = h && collectorOf(h.collector);
+    if (num && h.set && /^[A-Z0-9]{2,6}$/i.test(h.set)) asks.push({ id, h, set: h.set.toLowerCase(), num });
+  }
+  for (let i = 0; i < asks.length; i += 75) {
+    const batch = asks.slice(i, i + 75);
+    const res = await fetchImpl(API, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ identifiers: batch.map((a) => ({ set: a.set, collector_number: a.num })) }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) break;
+    const data = await res.json();
+    for (const a of batch) {
+      const c = ((data && data.data) || []).find(
+        (x) => x.set === a.set && String(x.collector_number).toLowerCase() === a.num && (!a.h.name || String(x.name).toLowerCase() === a.h.name.toLowerCase())
+      );
+      if (!c) continue;
+      if (a.h.foil && Array.isArray(c.finishes) && !c.finishes.includes('foil') && !c.finishes.includes('etched')) continue;
+      out.set(a.id, toInfo(c));
+    }
+  }
+  return out;
+}
+
 /**
  * Map(mtgoId → { label, collector, setName, img: { small, normal, large } }) for the IDs
  * Scryfall knows. Never throws.
@@ -115,6 +159,12 @@ async function versionInfo(db, ids, { fetchImpl = fetch, timeoutMs = 5000 } = {}
       });
       if (!res.ok) break; // try again next time
       const found = mapResults(batch, await res.json());
+      const missed = batch.filter((id) => !found.has(id));
+      if (missed.length) {
+        const defs = await db.collection('cards').find({ _id: { $in: missed } }, { projection: { name: 1, set: 1, collector: 1, foil: 1 } }).toArray();
+        const hints = new Map(defs.map((d) => [String(d._id), d]));
+        if (hints.size) for (const [id, info] of await bySetNumber(missed, hints, fetchImpl, timeoutMs)) found.set(id, info);
+      }
       const at = new Date();
       await coll.bulkWrite(
         batch.map((id) => ({
@@ -135,4 +185,4 @@ async function versionInfo(db, ids, { fetchImpl = fetch, timeoutMs = 5000 } = {}
   return result;
 }
 
-module.exports = { versionInfo, variantLabel, mapResults, fallbackImage };
+module.exports = { versionInfo, variantLabel, mapResults, fallbackImage, collectorOf };

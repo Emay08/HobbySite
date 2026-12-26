@@ -177,7 +177,7 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.deepStrictEqual(order(page), ['Order C', 'Order B', 'Order A']);
     assert.match(page, /class="table sortable-watch" data-order-url="\/mtgo\/watch\/short\/order"/);
     assert.match(page, /<td class="drag-handle" draggable="true"/);
-    assert.match(page, /data-gb-name="Order A" data-gb-set="MH2" data-gb-foil="0" data-gb-field="buy"/);
+    assert.match(page, /data-gb-name="Order A" data-gb-set="MH2" data-gb-foil="0" data-gb-id="[^"]+" data-gb-field="buy"/);
     assert.match(page, /\/static\/watchsort\.js/);
     const saved = await req('/mtgo/watch/short/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [String(a), String(c), String(b)] }) });
     assert.deepStrictEqual(await saved.json(), { ok: true, saved: 3 });
@@ -275,11 +275,11 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
   await t.test('card page: versions, owned, watch toggles, trade log, upload changes', async () => {
     let page = await html('/mtgo/card/' + encodeURIComponent('Ragavan, Nimble Pilferer'));
     // GoatBots' live prices, as GoatBots draws them, for each version (filled in by gbprices.js)
-    assert.match(page, /data-gb-name="Ragavan, Nimble Pilferer" data-gb-set="MH2" data-gb-foil="1" data-gb-label="[^"]*" data-gb-field="buy"/);
+    assert.match(page, /data-gb-name="Ragavan, Nimble Pilferer" data-gb-set="MH2" data-gb-foil="1" data-gb-label="[^"]*" data-gb-id="90543" data-gb-field="buy"/);
     // one Buy / Sell / Stock column each, a sub-row per bot, labelled once
     assert.match(page, /<th class="vendor-names">[\s\S]*?<th class="num">Buy<\/th><th class="num">Sell<\/th><th class="num">Stock<\/th>/);
     assert.match(page, /<td class="vendor-names small muted"><div class="vrow">GoatBots<\/div><div class="vrow">Cardhoarder<\/div><div class="vrow">Dojo<\/div><\/td>/);
-    assert.match(page, /<td class="num vstack"><div class="vrow gb-cell" data-gb-name="[^"]+" data-gb-set="MH2" data-gb-foil="[01]" data-gb-label="[^"]*" data-gb-field="buy">…<\/div><div class="vrow live" data-vendor="cardhoarder" data-field="buy">…<\/div><div class="vrow live" data-vendor="dojo" data-field="buy">…<\/div><\/td>/);
+    assert.match(page, /<td class="num vstack"><div class="vrow gb-cell" data-gb-name="[^"]+" data-gb-set="MH2" data-gb-foil="[01]" data-gb-label="[^"]*" data-gb-id="\d+" data-gb-field="buy">…<\/div><div class="vrow live" data-vendor="cardhoarder" data-field="buy">…<\/div><div class="vrow live" data-vendor="dojo" data-field="buy">…<\/div><\/td>/);
     assert.match(page, /data-gb-field="stock"/);
     // set code coloured by rarity, set name on hover; no rarity text or "MTGO 123" tag
     assert.match(page, /<span class="setcode rarity-mythic" data-tip="[^"]*Mythic rare"/);
@@ -287,13 +287,15 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.match(page, /<span title="MTGO ID">90542<\/span>/);
     assert.match(page, /\/static\/imgfallback\.js/);
     assert.doesNotMatch(page, /· MTGO \d+/);
-    // cheapest version first (41.50 non-foil before 60.00 foil)
-    assert.ok(page.indexOf('data-version="90542"') < page.indexOf('data-version="90543"'), 'cheapest first');
+    // versions you own first (the 60.00 foil), then cheapest first (30.00 MH2R before 41.50 MH2)
+    assert.ok(page.indexOf('data-version="90543"') < page.indexOf('data-version="99001"'), 'owned first');
+    assert.ok(page.indexOf('data-version="99001"') < page.indexOf('data-version="90542"'), 'then cheapest first');
     // Scryfall knows nothing here (turned off in tests), so the rows ask for GoatBots' images
     assert.match(page, /data-version="90542"[^>]*data-no-scryfall=1/);
     // the Treasure Chest section sits below the trade history
     assert.ok(page.indexOf('id="trades"') < page.indexOf('id="chest"'), 'chest after trades');
-    assert.match(page, /<body class="wide">|class="wide"/);
+    // the card page uses the normal width now that the price columns are condensed
+    assert.doesNotMatch(page, /<body class="wide">/);
     assert.match(page, /\/static\/gbprices\.js/);
     assert.match(page, /<h1>Ragavan, Nimble Pilferer<\/h1>/);
     assert.match(page, /Versions on MTGO<\/span><span class="stat-value">3</);

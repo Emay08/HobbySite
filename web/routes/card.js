@@ -49,7 +49,7 @@ async function loadVersions(name) {
   ]);
 
   const byId = new Map();
-  for (const d of defs) byId.set(d._id, { mtgoId: d._id, name: d.name, set: d.set, foil: !!d.foil, rarity: d.rarity || '' });
+  for (const d of defs) byId.set(d._id, { mtgoId: d._id, name: d.name, set: d.set, foil: !!d.foil, rarity: d.rarity || '', gbCollector: scryfall.collectorOf(d.collector) || '' });
   for (const o of owned) {
     if (o.mtgoId && !byId.has(o.mtgoId)) byId.set(o.mtgoId, { mtgoId: o.mtgoId, name: o.name, set: o.set, foil: !!o.foil, rarity: o.rarity || '' });
   }
@@ -59,6 +59,9 @@ async function loadVersions(name) {
   const ownedById = new Map(owned.filter((o) => o.mtgoId).map((o) => [o.mtgoId, o.qty]));
   const versions = [...byId.values()].map((v) => {
     const price = prices.get(v.mtgoId) ?? null;
+    const look = versionLook(v.mtgoId, info.get(v.mtgoId));
+    // Scryfall's collector number, else the one in GoatBots' card definitions
+    if (!look.collector && v.gbCollector) look.collector = v.gbCollector;
     return {
       ...v,
       price,
@@ -67,11 +70,11 @@ async function loadVersions(name) {
       lists: watch.filter((w) => w.mtgoId === v.mtgoId).map((w) => w.list),
       targets: targets.filter((t) => t.mtgoId === v.mtgoId),
       history: history.get(v.mtgoId) || [],
-      ...versionLook(v.mtgoId, info.get(v.mtgoId)),
+      ...look,
     };
   });
-  // cheapest first, most expensive last; versions without a price at the bottom
-  versions.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || a.set.localeCompare(b.set) || a.foil - b.foil);
+  // versions you own first; then cheapest first, versions without a price at the bottom
+  versions.sort((a, b) => (b.qty > 0) - (a.qty > 0) || (a.price ?? Infinity) - (b.price ?? Infinity) || a.set.localeCompare(b.set) || a.foil - b.foil);
   const displayName = (defs[0] && defs[0].name) || (owned[0] && owned[0].name) || (watch[0] && watch[0].name) || name;
   return { displayName, versions, ownedWithoutId: owned.filter((o) => !o.mtgoId) };
 }
@@ -105,7 +108,6 @@ router.get('/card/:name', async (req, res, next) => {
     delete req.session.flash;
     const heroVersion = [...owned].sort((x, y) => (y.price ?? -1) - (x.price ?? -1))[0] || versions[0] || null;
     res.render('mtgo/card', {
-      bodyClass: 'wide',
       title: displayName,
       name: displayName,
       versions,

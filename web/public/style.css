@@ -910,6 +910,8 @@ form.inline { display: inline; }
 /* GoatBots prices as GoatBots draws them */
 .gb-shape svg.gb-price { height: 1.05em; width: auto; vertical-align: -0.15em; }
 .gb-cell .gb-line { white-space: nowrap; line-height: 1.5; }
+.gb-cell { white-space: nowrap; }
+.gb-or { font-size: .75rem; }
 .gb-cell .gb-label { margin-right: .2rem; }
 
 .live.nightly { font-style: italic; color: var(--muted); }
@@ -943,7 +945,7 @@ body.wide .container { max-width: 1840px; }
 .versions td.vendor-names { text-align: right; padding-right: .2rem; }
 .versions .vrow .gb-line { line-height: 1.45rem; }
 .versions .vrow .gb-shape svg.gb-price { height: 1.05em; }
-.versions .version-cell { min-width: 17rem; max-width: 26rem; }
+.versions .version-cell { min-width: 11rem; max-width: 17rem; }
 .versions .ver-text { display: block; line-height: 1.45; }
 .versions .ver-ids { display: block; }
 .versions .ver-text > * { vertical-align: middle; }

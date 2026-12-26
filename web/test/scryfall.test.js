@@ -41,3 +41,29 @@ test('lookups are cached and fail soft', async () => {
   const down = await versionInfo(db, ['555'], { fetchImpl: async () => { throw new Error('offline'); } });
   assert.equal(down.size, 0);
 });
+
+test('IDs Scryfall misses are found by set and collector number (MTGO-only foils)', async () => {
+  // GoatBots: 137648 is the foil SPG Chrome Mox #102; Scryfall files #102 under 137647 only
+  const cards = new Map([['137648', { _id: '137648', name: 'Chrome Mox', set: 'SPG', collector: '102', foil: true }], ['137700', { _id: '137700', name: 'Chrome Mox', set: 'PRM', collector: '/1158', foil: false }]]);
+  const cache = new Map();
+  const db = {
+    collection: (name) => ({
+      find: (q) => ({ toArray: async () => q._id.$in.map((id) => (name === 'cards' ? cards : cache).get(id)).filter(Boolean) }),
+      bulkWrite: async (ops) => ops.forEach((o) => cache.set(o.replaceOne.filter._id, o.replaceOne.replacement)),
+    }),
+  };
+  const mox102 = { name: 'Chrome Mox', set: 'spg', collector_number: '102', mtgo_id: 137647, border_color: 'borderless', frame_effects: ['inverted'], promo_types: ['firstplacefoil', 'boosterfun'], finishes: ['foil'], image_uris: { small: 's', normal: 'n', large: 'l' } };
+  const bodies = [];
+  const fetchImpl = async (url, opts) => {
+    const ids = JSON.parse(opts.body).identifiers;
+    bodies.push(ids);
+    return { ok: true, json: async () => ({ data: ids[0].set ? [mox102] : [] }) };
+  };
+  const r = await versionInfo(db, ['137648', '137700'], { fetchImpl });
+  // the second request asks only for the card with a usable number ("/1158" has none)
+  assert.deepEqual(bodies[1], [{ set: 'spg', collector_number: '102' }]);
+  assert.equal(r.get('137648').label, 'Borderless · Inverted · First Place');
+  assert.equal(r.get('137648').collector, '102');
+  assert.equal(r.has('137700'), false);
+  assert.equal(cache.get('137648').info.label, 'Borderless · Inverted · First Place');
+});
