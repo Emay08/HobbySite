@@ -589,7 +589,7 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.match(await html('/swg/loot'), /Add to RE Project/);
     assert.match(await html('/swg/crafting'), /<h1>Crafting<\/h1>/);
     assert.match(await html('/swg/ground'), /<h1>Loot<\/h1>/);
-    const ground = await (await req('/swg/api/ground', { headers: json })).json();
+    const ground = await (await req('/swg/api/ground')).json();
     assert.ok(ground.items.length > 500 && ground.sources.length > 500);
     const json = { 'content-type': 'application/json', accept: 'application/json' };
     const { ships } = await (await req('/swg/api/ships', { headers: json })).json();
