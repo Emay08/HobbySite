@@ -1,17 +1,20 @@
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const express = require('express');
 const { getDb } = require('../lib/db');
+const { withoutNfs } = require('../lib/swgGround');
 
 /**
- * SWG tools — Ship Builder, Loot, Crafting.
+ * SWG tools — Ship Builder, Ship Loot (/loot), Crafting, Loot (/ground: mobs, containers, quests).
  *
  * All the math runs in the browser (public/swg-calc.js, public/swg-loot-calc.js). The server
  * renders the pages, serves the chassis list (data/swg-ships.json, scripts/swg-import-ships.js)
  * and the loot data (data/swg-loot.json, scripts/swg-import-loot.js), and keeps saved builds in
  * `swg_builds` and saved components (looted parts and RE projects) in `swg_components`,
  * one doc per name. The Crafting page reads data/swg-crafting.json (scripts/swg-import-crafting.js)
- * and keeps crafted items in `swg_crafted`, one doc per name.
+ * and keeps crafted items in `swg_crafted`, one doc per name. The Loot page reads
+ * data/swg-ground.json (scripts/swg-import-ground.js) and saves nothing.
  */
 const router = express.Router();
 const COLLECTION = 'swg_builds';
@@ -19,6 +22,7 @@ const COMPONENTS = 'swg_components';
 const SHIPS_FILE = path.join(__dirname, '..', 'data', 'swg-ships.json');
 const LOOT_FILE = path.join(__dirname, '..', 'data', 'swg-loot.json');
 const CRAFTING_FILE = path.join(__dirname, '..', 'data', 'swg-crafting.json');
+const GROUND_FILE = path.join(__dirname, '..', 'data', 'swg-ground.json');
 const CRAFTED = 'swg_crafted';
 const COMPONENT_TYPES = ['armor', 'booster', 'droid_interface', 'engine', 'reactor', 'shield_generator', 'weapon', 'weapon_capacitor'];
 const COMPONENT_KINDS = ['loot', 're', 'crafted'];
@@ -50,7 +54,8 @@ const page = (view, title, tab) => (req, res) => res.render('swg/' + view, { tit
 
 router.get('/', (req, res) => res.redirect('/swg/ships'));
 router.get('/ships', page('ships', 'Ship builder', 'ships'));
-router.get('/loot', page('loot', 'Loot', 'loot'));
+router.get('/loot', page('loot', 'Ship loot', 'loot'));
+router.get('/ground', page('ground', 'Loot', 'ground'));
 router.get('/crafting', page('crafting', 'Crafting', 'crafting'));
 
 // Users an admin has turned NFS content off for don't get NFS-only ships or schematics at all.
@@ -60,6 +65,25 @@ router.get('/api/ships', (req, res) => res.json({ ships: nfsOn(req) ? ships() : 
 router.get('/api/loot', (req, res) => {
   res.set('Cache-Control', 'private, max-age=3600');
   res.type('json').send(lootJson());
+});
+
+// Ground loot, with and without NFS-only content. A few MB of JSON, so it's kept compressed.
+const groundCache = new Map();
+function groundFile(nfs) {
+  if (!groundCache.has(nfs)) {
+    const text = fs.readFileSync(GROUND_FILE, 'utf8');
+    const json = Buffer.from(nfs ? text : JSON.stringify(withoutNfs(JSON.parse(text))));
+    groundCache.set(nfs, { json, gzip: zlib.gzipSync(json) });
+  }
+  return groundCache.get(nfs);
+}
+router.get('/api/ground', (req, res) => {
+  const d = groundFile(!!nfsOn(req));
+  const gzip = req.acceptsEncodings('gzip') === 'gzip';
+  // revalidated every time (ETag), so a new import shows up on the next page load
+  res.set({ 'Cache-Control': 'private, no-cache', Vary: 'Accept-Encoding' });
+  if (gzip) res.set('Content-Encoding', 'gzip');
+  res.type('json').send(gzip ? d.gzip : d.json);
 });
 
 // What a user gets: without NFS-only schematics when NFS content is off for them, and without

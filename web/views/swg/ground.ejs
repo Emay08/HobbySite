@@ -1,0 +1,59 @@
+<%- include('../partials/head') %>
+<div class="page-head swg-head">
+  <div>
+    <p class="eyebrow">Star Wars Galaxies</p>
+    <h1>Loot</h1>
+  </div>
+  <p id="gd-source" class="muted small gd-source" aria-live="polite">Loading…</p>
+</div>
+
+<section class="card gd-shared" aria-label="Filters for both lists">
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">Planets</span>
+    <div id="gd-planets" class="gd-chips" role="group" aria-label="Planets"></div>
+  </div>
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">Found in</span>
+    <div id="gd-kinds" class="gd-chips" role="group" aria-label="Where loot comes from"></div>
+    <button id="gd-reset" class="link small gd-reset" type="button">Clear all filters</button>
+  </div>
+</section>
+
+<div class="gd-grid">
+  <section id="gd-item" class="card gd-tile gd-a-itile" aria-label="Selected item" aria-live="polite"></section>
+  <section id="gd-src" class="card gd-tile gd-a-stile" aria-label="Selected source" aria-live="polite"></section>
+
+  <section class="card gd-list-card gd-a-ilist" aria-label="Loot">
+    <div class="lt-list-head">
+      <h2>Loot</h2>
+      <span id="gd-items-note" class="muted small"></span>
+    </div>
+    <input id="gd-items-q" type="search" placeholder="Search loot: name, type, damage…" aria-label="Search loot" autocomplete="off" spellcheck="false">
+    <div id="gd-cats" class="gd-chips gd-cats" role="group" aria-label="Item categories"></div>
+    <div class="gd-sub">
+      <label class="gd-check"><input type="checkbox" id="gd-nojunk"> Hide junk</label>
+      <label class="gd-check"><input type="checkbox" id="gd-questonly"> Quest rewards only</label>
+      <select id="gd-type" aria-label="Item type" hidden></select>
+      <select id="gd-dt" aria-label="Damage type" hidden></select>
+      <select id="gd-ap" aria-label="Armor piercing" hidden></select>
+    </div>
+    <ul id="gd-items" class="lt-list gd-list" role="listbox" aria-label="Loot items"></ul>
+  </section>
+
+  <section class="card gd-list-card gd-a-slist" aria-label="Sources">
+    <div class="lt-list-head">
+      <h2>Sources</h2>
+      <span id="gd-srcs-note" class="muted small"></span>
+    </div>
+    <input id="gd-srcs-q" type="search" placeholder="Search sources: name, faction, planet…" aria-label="Search sources" autocomplete="off" spellcheck="false">
+    <div id="gd-types" class="gd-chips gd-cats" role="group" aria-label="Kinds of mob"></div>
+    <div class="gd-sub">
+      <label class="gd-check gd-levels">CLVL <input type="number" id="gd-lmin" min="0" max="999" placeholder="min" aria-label="Lowest level"> to <input type="number" id="gd-lmax" min="0" max="999" placeholder="max" aria-label="Highest level"></label>
+    </div>
+    <ul id="gd-srcs" class="lt-list gd-list" role="listbox" aria-label="Loot sources"></ul>
+  </section>
+</div>
+
+<script src="/static/swg-ground-calc.js?v=<%= assetV %>" defer></script>
+<script src="/static/swg-ground.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>

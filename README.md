@@ -438,6 +438,33 @@ A dance's dancers are everyone in its class(es). **Generate** makes a simulated 
 
 Tests: `web/test/showorder.test.js` (rules, solver, locks, sample data).
 
+## SWG tools (`/swg`)
+
+Star Wars Galaxies tools for the NFS server: **Ship Builder**, **Ship Loot** (`/swg/loot`: looted ship components and reverse engineering), **Crafting** and **Loot** (`/swg/ground`). Each reads a data file in `web/data/` made from the server source by a script in `web/scripts/` (`swg-import-*.js`). The *Include NFS content* switch, and the NFS setting of each user, hide what public SWGEmu doesn't have.
+
+### Loot (`/swg/ground`)
+
+Two lists side by side, each with a tile above it: every item, and every mob, container or quest/script that gives one (highest CLVL first). Picking an item shows its stats and filters the sources to what gives it, with the odds per kill; picking a source does the reverse. Picking it again deselects it. Planets and *Found in* filter both lists. **Quest reward** marks items no attackable mob drops.
+
+**Load or refresh the NFS data** (after updating the server source; takes a few seconds, changes nothing in the source):
+
+```powershell
+cd C:\git\hobbysite\web
+node scripts/swg-import-ground.js "C:\SWG\NFS source\swgnfs-nfs_unstable"
+```
+
+Then commit `web/data/swg-ground.json` and push. The script follows the server's own `includeFile` chain, and reads the custom scripts from the `…CustomScripts…` folder next to the source (or from a second path you give it). Until it has run, the page shows public SWGEmu data and says so.
+
+How the numbers are worked out (ported from `LootManagerImplementation.cpp`, `LootValues.cpp` and `AiAgentImplementation.cpp` in `web/public/swg-ground-calc.js`):
+
+- **Normal** drops have plain base stats, always the same. **Yellow** covers everything with improved stats that isn't exceptional or legendary, which is most drops from high-level mobs. The odds depend on the source's level; exceptional and legendary only start improving above level 50.
+- Ranges run from the base stat to the best possible roll. *Typical* is the median of 1,200 simulated drops from the selected source.
+- A mob's damage types come from its weapon lists (each weapon equally likely), and each step of armor piercing takes 10 % off its damage. Special attacks are the listed ones that at least one of its weapons can use.
+- Planets come from spawn groups, lairs and `spawnMobile` calls. *Unknown* means no spawn was found (faction bases, bounty targets, mission mobs).
+- Rewards that only exist in the client's quest tables aren't in the scripts, so they aren't listed. Names come from `doc/insert_strings.zip`; newer NFS items and mobs without a name there get one made from their script id.
+
+`node scripts/swg-import-ground.js <Core3 folder> --public "<label>"` rebuilds `swg-ground-public.json`, the list used to flag NFS-only content.
+
 ## Adding more tools later
 
 The landing page (`web/views/home.ejs`) is a grid of tiles. Add a new tile, a router under `web/routes/`, and mount it in `server.js` behind `requireLogin` — everything else (auth, layout, DB) is shared.

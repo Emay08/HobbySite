@@ -582,12 +582,15 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
   });
 
   await t.test('swg ship builder: pages, ship list, save / load / delete a build', async () => {
-    assert.match(await html('/home'), /SWG Ship Builder/);
+    assert.match(await html('/home'), /SWG tools/);
     const page = await html('/swg/ships');
     assert.match(page, /<h1>Ship Builder<\/h1>/);
     assert.match(page, /Ship Builder[\s\S]*Loot[\s\S]*Crafting/);
     assert.match(await html('/swg/loot'), /Add to RE Project/);
     assert.match(await html('/swg/crafting'), /<h1>Crafting<\/h1>/);
+    assert.match(await html('/swg/ground'), /<h1>Loot<\/h1>/);
+    const ground = await (await req('/swg/api/ground', { headers: json })).json();
+    assert.ok(ground.items.length > 500 && ground.sources.length > 500);
     const json = { 'content-type': 'application/json', accept: 'application/json' };
     const { ships } = await (await req('/swg/api/ships', { headers: json })).json();
     assert.ok(ships.length >= 30);
@@ -673,7 +676,7 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     const login = await as('/login', { method: 'POST', body: new URLSearchParams({ username: 'friend', password: 'a long password' }), headers: { 'content-type': 'application/x-www-form-urlencoded' } });
     assert.strictEqual(login.status, 302);
     const home = await (await as('/home')).text();
-    assert.match(home, /SWG Ship Builder/);
+    assert.match(home, /SWG tools/);
     assert.doesNotMatch(home, /MTGO Collection Manager|href="\/admin"/);
     assert.strictEqual((await as('/mtgo')).status, 403);
     assert.strictEqual((await as('/admin')).status, 403);

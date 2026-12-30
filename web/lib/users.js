@@ -17,7 +17,7 @@ const ROLES = ['admin', 'user'];
 const SITES = [
   { id: 'mtgo', label: 'MTGO Collection Manager', href: '/mtgo' },
   { id: 'showorder', label: 'Dance Recital Scheduler', href: '/showorder' },
-  { id: 'swg', label: 'SWG tools (Ship Builder, Loot, Crafting)', href: '/swg' },
+  { id: 'swg', label: 'SWG tools (Ship Builder, Ship Loot, Crafting, Loot)', href: '/swg' },
 ];
 const SITE_IDS = SITES.map((s) => s.id);
 
