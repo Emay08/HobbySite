@@ -526,7 +526,10 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
   // ----- screenplays: static spawns, containers, rewards -----
   const extra = []; // containers and rewards
   const extraById = new Map();
-  function addExtra(kind, id, name, planets, level, loot, direct) {
+  const PLAYER_LEVEL = 25; // PlayerManager::calculatePlayerLevel never goes above this
+  /** level null = rolled at the player's own level */
+  function addExtra(kind, id, name, planets, lvl, loot, direct) {
+    const level = lvl == null ? PLAYER_LEVEL : lvl;
     const key = kind + ':' + id;
     let s = extraById.get(key);
     if (!s) {
@@ -534,6 +537,7 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
       extraById.set(key, s);
       extra.push(s);
     }
+    if (lvl == null) s.pl = 1;
     if (level > s.l) s.l = level;
     for (const p of planets) s.p.add(p);
     for (const x of loot || []) if (!s.loot.some((y) => JSON.stringify(y) === JSON.stringify(x))) s.loot.push(x);
@@ -605,7 +609,7 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
       // createLoot(where, "group", level, …)
       for (const m of text.matchAll(/createLoot(?:Set)?\(\s*(\w+)\s*,\s*(?:(\w+)\s*\.\.\s*)?"([A-Za-z0-9_]+)"\s*,\s*([^,)]+)/g)) {
         const found = m[2] ? [...groupTpl.keys()].filter((g) => g.endsWith(m[3])) : known(m[3]) ? [m[3]] : [];
-        const level = Math.max(0, parseInt(m[4], 10) || 0);
+        const level = /level/i.test(m[4]) ? null : Math.max(0, parseInt(m[4], 10) || 0);
         const isBox = /crate|chest|container|sceneobject|drum|box/i.test(m[1]);
         for (const g of found) {
           const prefix = m[2] ? pretty(g.slice(0, -m[3].length)) + ' ' : '';
@@ -614,7 +618,30 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
         }
       }
       // handed over as a named piece of loot
-      for (const m of text.matchAll(/giveLootItem\(\s*\w+\s*,\s*"([A-Za-z0-9_]+)"/g)) if (known(m[1])) addExtra('quest', rel, place, zones, 0, [[1, [addGroup(m[1]), 1]]]);
+      for (const m of text.matchAll(/giveLootItem\(\s*\w+\s*,\s*"([A-Za-z0-9_]+)"/g)) if (known(m[1])) addExtra('quest', rel, place, zones, null, [[1, [addGroup(m[1]), 1]]]);
+      // loot named elsewhere in a script that hands loot out: loot = "item", casePistol = "item", giveReward(p, "item")
+      if (/\bcreateLoot\(/.test(text)) {
+        const own = /\blootLevel\s*=\s*(\d+)/.exec(text);
+        for (const m of text.matchAll(/(?:(\w+)\s*=|,)\s*"([A-Za-z0-9_]+)"/g)) {
+          if (!itemTpl.has(m[2]) || groupTpl.has(m[2]) || /^(itemTemplate|template|quest|signal)$/.test(m[1] || '')) continue;
+          if (text.slice(0, m.index + m[0].length).match(/createLoot\(\s*\w+\s*,\s*"[A-Za-z0-9_]+"$/)) continue; // read above
+          const beside = m[1] && new RegExp('\\b' + m[1] + 'Level\\s*=\\s*(\\d+)').exec(text);
+          addExtra('quest', rel, place, zones, beside ? Number(beside[1]) : own ? Number(own[1]) : null, [[1, [addGroup(m[2]), 1]]]);
+        }
+      }
+      // the Mustafar cube: three pieces → one item
+      const pieces = [...text.matchAll(/\["((?:object\/[^"|]+\.iff\|){2}object\/[^"|]+\.iff)"\]\s*=\s*\{\s*(loot|template)\s*=\s*"([^"]+)"/g)];
+      if (pieces.length) {
+        const made = [];
+        for (const m of pieces) {
+          const i = m[2] === 'loot' ? addItem(m[3]) : itemTpl.has(path.posix.basename(m[3], '.iff')) ? addItem(path.posix.basename(m[3], '.iff')) : addObjectItem(m[3]);
+          if (i < 0) continue;
+          made.push(i);
+          const from = m[1].split('|').map((iff) => path.posix.basename(iff, '.iff')).map((id) => (itemTpl.has(id) ? items[addItem(id)].n : pretty(id)));
+          (items[i].rec = items[i].rec || []).push(from.join(' + '));
+        }
+        addExtra('cube', rel, 'Mustafar cube', zones, null, [], made);
+      }
 
       // mission rewards: `someone_missions = { … rewards = { { rewardType = "loot", lootGroup = … } } }`
       const owners = [...text.matchAll(/^[ \t]*(?:local\s+)?([A-Za-z_]\w*)\s*=\s*\{?\s*$/gm)].filter((o) => /mission|quest/i.test(o[1]));
@@ -694,6 +721,7 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
   for (const e of extra) {
     if (!e.loot.length && !e.d.size) continue;
     const s = { id: e.id, k: e.k, n: e.n, l: e.l, p: [...e.p].sort().map((p) => PLANETS.indexOf(p)), loot: e.loot };
+    if (e.pl) s.pl = 1;
     if (e.d.size) s.dir = [...e.d];
     if (pubMobs && !pubMobs.has(e.id)) s.nfs = 1;
     sources.push(s);
@@ -718,6 +746,10 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
   const byName = new Map();
   for (const it of items) byName.set(it.n, (byName.get(it.n) || 0) + 1);
   for (const it of items) if (byName.get(it.n) > 1) it.dup = 1;
+
+  const srcName = new Map();
+  for (const s of sources) srcName.set(s.n, (srcName.get(s.n) || 0) + 1);
+  for (const s of sources) if (srcName.get(s.n) > 1) s.dup = 1;
 
   sources.sort((a, b) => b.l - a.l || a.n.localeCompare(b.n) || a.id.localeCompare(b.id));
   return {

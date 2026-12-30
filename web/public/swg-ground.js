@@ -13,7 +13,7 @@
       else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
       else n.setAttribute(k, v === true ? '' : v);
     }
-    for (const c of kids.flat()) if (c != null && c !== false) n.append(c);
+    for (const c of kids.flat(3)) if (c != null && c !== false) n.append(c);
     return n;
   }
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -21,8 +21,8 @@
 
   const CATS = [['weapon', 'Weapons'], ['armor', 'Armor'], ['clothing', 'Clothing'], ['attachment', 'Attachments'], ['component', 'Components'], ['crystal', 'Crystals'], ['schematic', 'Schematics'], ['consumable', 'Consumables'], ['collectible', 'Collectibles'], ['decoration', 'Decoration'], ['deed', 'Deeds'], ['resource', 'Resources'], ['ship', 'Ship parts'], ['quest', 'Quest items'], ['junk', 'Junk'], ['misc', 'Other']];
   const CAT_ONE = { weapon: 'Weapon', armor: 'Armor', clothing: 'Clothing', attachment: 'Attachment', component: 'Component', crystal: 'Crystal', schematic: 'Schematic', consumable: 'Consumable', collectible: 'Collectible', decoration: 'Decoration', deed: 'Deed', resource: 'Resource', ship: 'Ship part', quest: 'Quest item', junk: 'Junk', misc: 'Other' };
-  const KINDS = [['mob', 'Mobs'], ['container', 'Containers'], ['quest', 'Quests and scripts']];
-  const KIND_ONE = { mob: 'Mob', container: 'Container', quest: 'Quest reward' };
+  const KINDS = [['mob', 'Mobs'], ['container', 'Containers'], ['quest', 'Quests and scripts'], ['cube', 'Mustafar cube']];
+  const KIND_ONE = { mob: 'Mob', container: 'Container', quest: 'Quest reward', cube: 'Combining cube pieces' };
   const TYPES = [['creature', 'Creatures'], ['humanoid', 'Humanoids'], ['mechanical', 'Mechanical']];
   const TIER_LABEL = { normal: 'Normal', yellow: 'Yellow', exceptional: 'Exceptional', legendary: 'Legendary' };
   const AP = ['None', 'Light', 'Medium', 'Heavy'];
@@ -166,6 +166,7 @@
     const on = i === state.src;
     const bits = [s.k === 'mob' ? cap(s.ty) : KIND_ONE[s.k], s.p.length > 4 ? `${s.p.length} planets` : planetNames(s).join(', ') || 'Planet unknown'];
     if (s.fa) bits.push(s.fa);
+    if (s.dup) bits.push(s.id.replace(/^\w+:/, ''));
     return el('li', { class: 'gd-row gd-srow' + (on ? ' on' : ''), role: 'option', 'aria-selected': String(on), tabindex: -1, 'data-i': i },
       el('span', { class: 'lvl', title: 'CLVL' }, s.l ? String(s.l) : '—'),
       el('span', { class: 'nm' }, s.n),
@@ -324,6 +325,7 @@
             typ ? el('thead', null, el('tr', null, el('th', null, TIER_LABEL[tier]), el('th', null, 'Possible'), el('th', null, 'Typical'))) : null,
             el('tbody', null, rows))
           : el('p', { class: 'muted small' }, 'No stats in the server files.'),
+        it.rec ? [el('h3', { class: 'gd-h' }, it.rec.length === 1 ? 'Cube recipe' : 'Cube recipes'), it.rec.map((x) => el('p', { class: 'gd-specials' }, x))] : null,
         notes.map((n) => el('p', { class: 'muted small gd-note' }, n))));
   }
   function levelsOf(i, s) {
@@ -381,7 +383,7 @@
 
     const rows = [];
     const row = (k, v) => rows.push(el('tr', null, el('th', { scope: 'row' }, k), el('td', null, v)));
-    row('CLVL', s.l ? String(s.l) : 'Not set');
+    row('CLVL', s.pl ? `Your level (shown for ${s.l}, the highest)` : s.l ? String(s.l) : 'Not set');
     const extra = [];
     if (s.k === 'mob') {
       row('Health, action and mind', span(s.h[0], s.h[1], 0) + ' each');
@@ -391,7 +393,7 @@
       row('Armor', AP[s.ar] || String(s.ar));
     }
     row('Planets', (planetNames(s).join(', ') || 'Unknown') + (s.guess ? ' (from its folder; no spawn point found)' : ''));
-    row(s.k === 'mob' ? 'Loot rolls' : 'Gives', s.loot.length ? s.loot.map(([p]) => num(p * 100, 1) + '%').join(' + ') : 'Always');
+    row(s.k === 'mob' ? 'Loot rolls' : 'Gives', s.k === 'cube' ? 'One item per recipe' : s.loot.every(([p]) => p === 1) ? 'Always' : s.loot.map(([p]) => num(p * 100, 1) + '%').join(' + '));
     if (s.k === 'mob') {
       if (s.r) extra.push(el('h3', { class: 'gd-h' }, 'Resistances'), el('div', { class: 'gd-res' }, RES_ORDER.map((n, i) => resistCell(n, s.r[i]))));
       const two = s.w[1] >= 0;
@@ -466,7 +468,7 @@
     const redraw = () => lists(false, false);
     const used = new Set(data.sources.filter((s) => !s.nfs || nfsOn()).flatMap((s) => s.p));
     chips($('gd-planets'), [...data.planets.map((p, i) => [i, planetName(p)]).filter(([i]) => used.has(i)), [UNKNOWN, 'Unknown']], state.planets, redraw);
-    chips($('gd-kinds'), KINDS, state.kinds, redraw);
+    chips($('gd-kinds'), KINDS.filter(([k]) => data.sources.some((s) => s.k === k && (!s.nfs || nfsOn()))), state.kinds, redraw);
     chips($('gd-types'), TYPES, state.types, redraw);
     const have = new Set(data.items.filter(Boolean).map((it) => it.c));
     chips($('gd-cats'), CATS.filter(([c]) => have.has(c)), state.cats, () => { subFilters(); redraw(); });

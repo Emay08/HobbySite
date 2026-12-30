@@ -62,6 +62,8 @@ function fakeServer() {
   w('My-CustomScripts/mobile/serverobjects.lua', 'includeFile("../custom_scripts/mobile/boss.lua")');
   w('My-CustomScripts/mobile/boss.lua', mob('boss', 300, '{ groups = { {group = "g1", chance = 10000000} }, lootChance = 5000000 }, { groups = { {group = "g1", chance = 10000000} }, lootChance = 1000000 }'));
   w('My-CustomScripts/screenplays/rewards.lua', 'Q:payRewardsAs({ ["big_quest"] = { [0] = { loot = "test_rifle", level = 48 } } })');
+  w('My-CustomScripts/screenplays/cube.lua', 'Recipes = { ["object/a/medal.iff|object/a/piece_b.iff|object/a/piece_c.iff"] = { loot = "test_rifle" } }\nfunction f(p) createLoot(p, r.loot, 1, false) end');
+  w('My-CustomScripts/screenplays/box.lua', 'Box = { lootLevel = 81, boxes = { a = { loot = "test_rifle" } } }\nfunction f(p) createLoot(pInventory, box.loot, self.lootLevel, false) end');
   return dir;
 }
 
@@ -74,8 +76,8 @@ test('import: include chain, custom scripts, planets, weapons, containers, rewar
   assert.ok(custom.endsWith('My-CustomScripts'));
   const { data } = G.importGround({ root, custom, publicList: { items: ['test_rifle', 'broken_thing'], sources: ['grunt'] } });
 
-  assert.deepStrictEqual(data.sources.map((s) => s.id).slice(0, 3), ['boss', 'grunt', 'quest:big_quest']); // highest level first
-  const [boss, grunt] = data.sources;
+  assert.deepStrictEqual(data.sources.map((s) => s.id).slice(0, 4), ['boss', 'quest:box.lua', 'grunt', 'quest:big_quest']); // highest level first
+  const [boss, , grunt] = data.sources;
   assert.strictEqual(boss.nfs, 1);
   assert.strictEqual(grunt.nfs, undefined);
   assert.deepStrictEqual(grunt.p.map((p) => data.planets[p]), ['lok', 'naboo']); // spawn group + screenplay
@@ -94,6 +96,11 @@ test('import: include chain, custom scripts, planets, weapons, containers, rewar
   assert.ok(data.sources.some((s) => s.k === 'container' && s.l === 26));
   const medal = data.sources.find((s) => s.k === 'quest' && drops.sourceMix(s).has(2));
   assert.ok(medal);
+
+  const cube = data.sources.find((s) => s.k === 'cube');
+  assert.deepStrictEqual([cube.l, cube.pl, [...drops.sourceMix(cube)]], [25, 1, [[0, 1]]]); // rolled at the player's level
+  assert.deepStrictEqual(data.items[0].rec, ['Medal + Piece B + Piece C']);
+  assert.strictEqual(data.sources.find((s) => s.id === 'quest:box.lua').l, 81);
 
   const pub = G.withoutNfs(data);
   assert.ok(!JSON.stringify(pub).includes('boss') && !JSON.stringify(pub).includes('medal'));

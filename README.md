@@ -461,6 +461,7 @@ How the numbers are worked out (ported from `LootManagerImplementation.cpp`, `Lo
 - Ranges run from the base stat to the best possible roll. *Typical* is the median of 1,200 simulated drops from the selected source.
 - A mob's damage types come from its weapon lists (each weapon equally likely), and each step of armor piercing takes 10 % off its damage. Special attacks are the listed ones that at least one of its weapons can use.
 - Planets come from spawn groups, lairs and `spawnMobile` calls. *Unknown* means no spawn was found (faction bases, bounty targets, mission mobs).
+- The Mustafar cube is a source of its own, and each item it makes lists its three pieces. Cube items and some quest rewards roll at your own level, which the server caps at 25.
 - Rewards that only exist in the client's quest tables aren't in the scripts, so they aren't listed. Names come from `doc/insert_strings.zip`; newer NFS items and mobs without a name there get one made from their script id.
 
 `node scripts/swg-import-ground.js <Core3 folder> --public "<label>"` rebuilds `swg-ground-public.json`, the list used to flag NFS-only content.
