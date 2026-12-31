@@ -158,3 +158,55 @@ test('the shipped data file is complete and sorted by level', () => {
   assert.ok(drops.sourceMix(krayt).get(pearl) > 0.05);
   for (const s of d.sources) for (const p of drops.sourceMix(s).values()) assert.ok(p > 0 && p <= 1);
 });
+
+/** A .tre archive holding the given files, compressed like the game's own */
+function makeTre(files) {
+  const z = require('zlib');
+  const names = Object.keys(files);
+  const blobs = names.map((n) => z.deflateSync(files[n]));
+  const toc = Buffer.alloc(names.length * 24);
+  let at = 36;
+  let nameAt = 0;
+  names.forEach((n, i) => {
+    [0, files[n].length, at, 2, blobs[i].length, nameAt].forEach((v, k) => toc.writeUInt32LE(v, i * 24 + k * 4));
+    at += blobs[i].length;
+    nameAt += n.length + 1;
+  });
+  const text = Buffer.from(names.map((n) => n + '\0').join(''), 'latin1');
+  const [a, b] = [z.deflateSync(toc), z.deflateSync(text)];
+  const h = Buffer.alloc(36);
+  h.write('EERT5000', 'latin1');
+  [names.length, at, 2, a.length, 2, b.length, text.length].forEach((v, k) => h.writeUInt32LE(v, 8 + k * 4));
+  return Buffer.concat([h, ...blobs, a, b]);
+}
+function makeStf(entries) {
+  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
+  const list = Object.entries(entries);
+  return Buffer.concat([u32(0xabcd), Buffer.from([1]), u32(list.length + 1), u32(list.length),
+    ...list.flatMap(([, t], i) => [u32(i + 1), u32(0), u32(t.length), Buffer.from(t, 'utf16le')]),
+    ...list.flatMap(([k], i) => [u32(i + 1), u32(k.length), Buffer.from(k, 'latin1')])]);
+}
+
+test('game files: string tables and object names, newest archive first', (t) => {
+  const { gameNames } = require('../lib/swgTre');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swg-tre-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const named = (table, key) => Buffer.from(`XXXX0000objectName\0\x01\x01${table}\0\x01${key}\0`, 'latin1');
+  fs.writeFileSync(path.join(dir, 'x_live.cfg'), '[SharedFile]\n searchTree_00_1=old.tre\n searchTree_00_9=new.tre\n searchTree_00_5=broken.tre\n searchTree_00_4=absent.tre\n');
+  fs.writeFileSync(path.join(dir, 'old.tre'), makeTre({
+    'string/en/mob/creature_names.stf': makeStf({ boss: 'Old name' }),
+    'string/en/item_n.stf': makeStf({ Thing: 'A Thing' }),
+    'object/shared_base.iff': named('item_n', 'thing'),
+    'object/shared_child.iff': Buffer.from('FORM0000DERVXXXX0000object/shared_base.iff\0', 'latin1'),
+  }));
+  fs.writeFileSync(path.join(dir, 'new.tre'), makeTre({ 'string/en/mob/creature_names.stf': makeStf({ boss: 'GK Oppressor' }) }));
+  fs.writeFileSync(path.join(dir, 'broken.tre'), 'not an archive, but longer than the header is');
+  const g = gameNames(dir);
+  t.after(() => g.close());
+  assert.deepStrictEqual(g.archives, ['new.tre', 'old.tre']);
+  assert.strictEqual(g.problems.length, 1);
+  assert.strictEqual(g.strings.get('mob/creature_names').get('boss'), 'GK Oppressor');
+  assert.strictEqual(g.strings.get('item_n').get('thing'), 'A Thing');
+  assert.strictEqual(g.objectName('object/shared_child.iff'), '@item_n:thing'); // from its parent
+  assert.strictEqual(g.objectName('object/shared_none.iff'), null);
+});

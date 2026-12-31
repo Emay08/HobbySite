@@ -34,7 +34,10 @@
   let mixes = []; // per source: Map(item → chance)
   let givers = []; // per item: [source, …]
   const state = {
-    item: null, src: null, tier: 'normal',
+    // every selected row, and the one its tile shows
+    items: new Set(), srcs: new Set(), item: null, src: null, tier: 'normal',
+    // with several selected: rows that match 'any' of them, or only those that match 'all'
+    itemsMode: 'any', srcsMode: 'any',
     planets: new Set(), kinds: new Set(), cats: new Set(), types: new Set(),
     noJunk: false, questOnly: false, type: '', dt: '', ap: '', q: [], sq: [], lmin: null, lmax: null,
   };
@@ -72,22 +75,43 @@
     return hasAll(s.text, state.sq);
   }
 
+  /**
+   * Rows of the other list that go with the selection: Map(row → { p: best chance, n: how many match })
+   * chancesOf(selected) gives [[row, chance], …]
+   */
+  function matches(selected, mode, chancesOf) {
+    const out = new Map();
+    for (const x of selected) {
+      for (const [i, p] of chancesOf(x)) {
+        const e = out.get(i);
+        if (e) { e.n++; e.p = Math.max(e.p, p); } else out.set(i, { p, n: 1 });
+      }
+    }
+    if (mode === 'all') for (const [i, e] of out) if (e.n < selected.size) out.delete(i);
+    return out;
+  }
+  const itemMatches = () => matches(state.srcs, state.srcsMode, (s) => mixes[s]);
+  const sourceMatches = () => matches(state.items, state.itemsMode, (i) => givers[i].map((s) => [s, mixes[s].get(i)]));
+
   function visibleItems() {
+    const name = (a, b) => data.items[a[0]].n.localeCompare(data.items[b[0]].n) || data.items[a[0]].id.localeCompare(data.items[b[0]].id);
     const out = [];
-    if (state.src != null) {
-      for (const [i, p] of mixes[state.src]) if (itemOk(data.items[i])) out.push([i, p]);
-      return out.sort((a, b) => b[1] - a[1] || data.items[a[0]].n.localeCompare(data.items[b[0]].n));
+    if (state.srcs.size) {
+      for (const [i, e] of itemMatches()) if (itemOk(data.items[i])) out.push([i, e]);
+      return out.sort((a, b) => b[1].p - a[1].p || name(a, b));
     }
     data.items.forEach((it, i) => {
       if (itemOk(it) && givers[i].some((s) => sourceShared(data.sources[s]))) out.push([i, null]);
     });
-    return out.sort((a, b) => data.items[a[0]].n.localeCompare(data.items[b[0]].n) || data.items[a[0]].id.localeCompare(data.items[b[0]].id));
+    return out.sort(name);
   }
   // data.sources is already sorted by level, highest first
   function visibleSources() {
-    const pool = state.item != null ? givers[state.item] : data.sources.keys();
+    const m = state.items.size ? sourceMatches() : null;
     const out = [];
-    for (const i of pool) if (sourceShared(data.sources[i]) && sourceOk(data.sources[i])) out.push([i, state.item != null ? mixes[i].get(state.item) : null]);
+    data.sources.forEach((s, i) => {
+      if ((!m || m.has(i)) && sourceShared(s) && sourceOk(s)) out.push([i, m ? m.get(i) : null]);
+    });
     return out;
   }
 
@@ -127,20 +151,20 @@
         if (to && to.dataset.i) { li.tabIndex = -1; to.tabIndex = 0; to.focus(); }
       }
     });
-    return (next, empty, keepScroll, selected) => {
+    return (next, empty, keepScroll, focus) => {
       const top = ul.scrollTop;
-      const at = next.findIndex((r) => r[0] === selected);
+      const at = next.findIndex((r) => r[0] === focus);
       const want = Math.max(keepScroll ? shown : 0, at + 1);
       rows = next;
       shown = 0;
       ul.replaceChildren();
       if (!rows.length) { ul.append(el('li', { class: 'lt-empty muted small' }, empty)); return; }
       do more(); while (shown < want && shown < rows.length);
-      const start = ul.querySelector('.on') || ul.firstElementChild;
+      const start = ul.querySelector('.shown') || ul.firstElementChild;
       start.tabIndex = 0;
       ul.scrollTop = keepScroll ? top : 0;
       // the list was re-sorted or filtered around the selected row: keep it in sight
-      const sel = ul.querySelector('.on');
+      const sel = ul.querySelector('.shown');
       if (sel) {
         const y = sel.offsetTop - ul.offsetTop;
         if (y < ul.scrollTop || y + sel.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = Math.max(0, y - ul.clientHeight / 2);
@@ -148,30 +172,37 @@
     };
   }
 
-  function itemRow([i, p]) {
+  /** Odds at the end of a row; the best of them when several things are selected */
+  function oddsCell(e, of) {
+    if (!e) return null;
+    return el('span', { class: 'end', title: of > 1 ? 'The best odds among the selected' : null }, C.oneIn(e.p), of > 1 ? el('small', null, e.n === of ? `all ${of}` : `${e.n} of ${of}`) : null);
+  }
+  const rowClass = (on, shown) => (on ? ' on' : '') + (shown ? ' shown' : '');
+
+  function itemRow([i, e]) {
     const it = data.items[i];
-    const on = i === state.item;
+    const on = state.items.has(i);
     const bits = [it.t && it.t !== CAT_ONE[it.c] ? it.t : CAT_ONE[it.c]];
     if (it.c === 'weapon') bits.push(`${cap(it.dt)}, AP ${AP[it.ap].toLowerCase()}`);
     if (it.questOnly) bits.push('Quest reward');
     if (it.dup) bits.push(it.id.replace(/^obj:.*\//, ''));
     const n = givers[i].length;
-    return el('li', { class: 'gd-row' + (on ? ' on' : ''), role: 'option', 'aria-selected': String(on), tabindex: -1, 'data-i': i },
+    return el('li', { class: 'gd-row' + rowClass(on, i === state.item), role: 'option', 'aria-selected': String(on), tabindex: -1, 'data-i': i },
       el('span', { class: 'nm' }, it.n),
       el('span', { class: 'meta' }, bits.join(' · ')),
-      el('span', { class: 'end' }, p != null ? C.oneIn(p) : `${num(n)} source${n === 1 ? '' : 's'}`));
+      oddsCell(e, state.srcs.size) || el('span', { class: 'end' }, `${num(n)} source${n === 1 ? '' : 's'}`));
   }
-  function sourceRow([i, p]) {
+  function sourceRow([i, e]) {
     const s = data.sources[i];
-    const on = i === state.src;
+    const on = state.srcs.has(i);
     const bits = [s.k === 'mob' ? cap(s.ty) : KIND_ONE[s.k], s.p.length > 4 ? `${s.p.length} planets` : planetNames(s).join(', ') || 'Planet unknown'];
     if (s.fa) bits.push(s.fa);
     if (s.dup) bits.push(s.id.replace(/^\w+:/, ''));
-    return el('li', { class: 'gd-row gd-srow' + (on ? ' on' : ''), role: 'option', 'aria-selected': String(on), tabindex: -1, 'data-i': i },
+    return el('li', { class: 'gd-row gd-srow' + rowClass(on, i === state.src), role: 'option', 'aria-selected': String(on), tabindex: -1, 'data-i': i },
       el('span', { class: 'lvl', title: 'CLVL' }, s.l ? String(s.l) : '—'),
       el('span', { class: 'nm' }, s.n),
       el('span', { class: 'meta' }, bits.join(' · ')),
-      p != null ? el('span', { class: 'end' }, C.oneIn(p)) : null);
+      oddsCell(e, state.items.size));
   }
 
   // ---------- item tile ----------
@@ -204,7 +235,9 @@
       return;
     }
     const it = data.items[state.item];
-    const s = state.src != null ? data.sources[state.src] : null;
+    // the source on the other tile, or another selected one when that doesn't give this item
+    const from = [state.src, ...state.srcs].find((x) => x != null && mixes[x].has(state.item));
+    const s = from != null ? data.sources[from] : null;
     const tier = state.tier;
     const typ = typical(it, s);
     const v = {};
@@ -310,14 +343,14 @@
     if (it.rdot != null) notes.push(it.rdot === 0 ? 'Always has a random damage over time effect.' : 'Can also roll a random damage over time effect or skill mods.');
 
     const all = givers[state.item];
-    const chance = s ? mixes[state.src].get(state.item) : null;
+    const chance = s ? mixes[from].get(state.item) : null;
     const tags = [el('span', { class: 'gd-tag' }, CAT_ONE[it.c])];
     if (it.t && it.t !== CAT_ONE[it.c]) tags.push(el('span', { class: 'gd-tag' }, it.t));
     if (it.questOnly) tags.push(el('span', { class: 'gd-tag quest', title: 'No attackable mob drops this' }, 'Quest reward only'));
     if (it.nfs) tags.push(el('span', { class: 'gd-tag nfs' }, 'NFS'));
 
     box.replaceChildren(
-      head(it.n, tags, () => pickItem(state.item)),
+      head(it.n, tags, () => pickItem(state.item), 'items'),
       el('div', { class: 'gd-tile-body' },
         el('p', { class: 'small muted' }, chance ? `${C.oneIn(chance)} from ${s.n}` : `${num(all.length)} known source${all.length === 1 ? '' : 's'}`),
         rows.length
@@ -328,14 +361,27 @@
         it.rec ? [el('h3', { class: 'gd-h' }, it.rec.length === 1 ? 'Cube recipe' : 'Cube recipes'), it.rec.map((x) => el('p', { class: 'gd-specials' }, x))] : null,
         notes.map((n) => el('p', { class: 'muted small gd-note' }, n))));
   }
+  /** ‹ 2 of 3 › on a tile, to go through the selected rows */
+  function stepper(key) {
+    const list = [...state[key]];
+    if (list.length < 2) return null;
+    const one = key === 'items' ? 'item' : 'src';
+    const at = list.indexOf(state[one]);
+    const go = (d) => () => { state[one] = list[(at + d + list.length) % list.length]; usableTier(); drawAll(true, true); };
+    return el('span', { class: 'gd-step' },
+      el('button', { type: 'button', class: 'gd-chip', 'aria-label': 'Previous selected', onclick: go(-1) }, '‹'),
+      el('span', { class: 'small muted' }, `${at + 1} of ${list.length}`),
+      el('button', { type: 'button', class: 'gd-chip', 'aria-label': 'Next selected', onclick: go(1) }, '›'));
+  }
   function levelsOf(i, s) {
     if (s) return [s.l];
     const ls = givers[i].map((x) => data.sources[x].l);
     return [Math.min(...ls), Math.max(...ls)];
   }
-  function head(name, tags, clear) {
+  function head(name, tags, clear, key) {
     return el('div', { class: 'gd-tile-head' },
       el('div', null, el('h2', null, name), el('div', { class: 'gd-tags' }, tags)),
+      stepper(key),
       el('button', { class: 'link small', type: 'button', onclick: clear, 'aria-label': 'Deselect ' + name }, 'Deselect'));
   }
 
@@ -404,7 +450,7 @@
       extra.push(el('h3', { class: 'gd-h' }, 'Special attacks'), el('p', { class: 'gd-specials' }, [...new Set(sp)].join(', ') || 'None'));
     }
     box.replaceChildren(
-      head(s.n, tags, () => pickSource(state.src)),
+      head(s.n, tags, () => pickSource(state.src), 'srcs'),
       el('div', { class: 'gd-tile-body', tabindex: 0, role: 'group', 'aria-label': 'Stats' }, el('table', { class: 'gd-stats' }, el('tbody', null, rows)), extra),
       tiers);
   }
@@ -415,26 +461,63 @@
   function lists(keepItems, keepSources) {
     const vi = visibleItems();
     const vs = visibleSources();
-    drawItems(vi, state.src != null ? 'This source gives nothing that matches the filters.' : 'No loot matches the filters.', keepItems, state.item);
-    drawSources(vs, state.item != null ? 'Nothing that gives this item matches the filters.' : 'No sources match the filters.', keepSources, state.src);
-    $('gd-items-note').textContent = `${num(vi.length)}${state.src != null ? ' from the selected source' : ''}`;
-    $('gd-srcs-note').textContent = `${num(vs.length)}${state.item != null ? ` ${vs.length === 1 ? 'gives' : 'give'} the selected item` : ''}`;
+    const nS = state.srcs.size, nI = state.items.size;
+    drawItems(vi, !nS ? 'No loot matches the filters.' : nS > 1 && state.srcsMode === 'all' ? 'No loot that matches the filters comes from all of these sources. Try “any”.' : 'Nothing these sources give matches the filters.', keepItems, state.item);
+    drawSources(vs, !nI ? 'No sources match the filters.' : nI > 1 && state.itemsMode === 'all' ? 'No source that matches the filters gives all of these items. Try “any”.' : 'Nothing that gives this matches the filters.', keepSources, state.src);
+    $('gd-items-note').textContent = `${num(vi.length)} shown`;
+    $('gd-srcs-note').textContent = `${num(vs.length)} shown`;
+    selectionBar('items', 'Pick loot to see only the sources that give it. You can pick several.', ['Show sources that give', 'of these']);
+    selectionBar('srcs', 'Pick sources to see only the loot they give. You can pick several.', ['Show loot found on', 'of these']);
   }
+
+  /** What's selected in a list, and whether the other list must match any or all of it */
+  function selectionBar(key, hint, [before, after]) {
+    const box = $(key === 'items' ? 'gd-items-sel' : 'gd-srcs-sel');
+    const set = state[key];
+    if (!set.size) { box.replaceChildren(el('span', { class: 'muted small' }, hint)); return; }
+    const rows = key === 'items' ? data.items : data.sources;
+    const one = key === 'items' ? 'item' : 'src';
+    const mode = key + 'Mode';
+    const pick = key === 'items' ? pickItem : pickSource;
+    box.replaceChildren(
+      el('div', { class: 'gd-match small' },
+        set.size > 1 ? [before, ' ',
+          el('span', { class: 'gd-seg', role: 'group', 'aria-label': `${before} … ${after}` }, ['any', 'all'].map((m) => el('button', {
+            type: 'button', 'aria-pressed': String(state[mode] === m), onclick: () => { state[mode] = m; drawAll(true, true); box.querySelector('[aria-pressed="true"]').focus(); },
+          }, m))), ' ', after] : el('span', { class: 'muted' }, '1 selected'),
+        el('button', { type: 'button', class: 'link small', onclick: () => { set.clear(); state[one] = null; usableTier(); drawAll(true, true); } }, 'Clear')),
+      el('div', { class: 'gd-picked' }, [...set].map((i) => el('span', { class: 'gd-pick' + (state[one] === i ? ' on' : '') },
+        el('button', { type: 'button', title: 'Show on the tile', onclick: () => { state[one] = i; usableTier(); drawAll(true, true); } }, rows[i].n),
+        el('button', { type: 'button', 'aria-label': 'Deselect ' + rows[i].n, onclick: () => pick(i) }, '×')))));
+  }
+
   function usableTier() {
     if (state.src != null && state.tier !== 'normal' && !C.tierOdds(data.sources[state.src].l)[state.tier]) state.tier = 'normal';
   }
-  function pickItem(i) {
-    state.item = state.item === i ? null : i;
+  function drawAll(keepItems, keepSources) {
     itemTile();
     sourceTile();
-    lists(true, false);
+    lists(keepItems, keepSources);
+  }
+  /** Adds a row to the selection and shows it on the tile; picking it again takes it out */
+  function toggle(key, one, i) {
+    const set = state[key];
+    if (set.has(i)) {
+      set.delete(i);
+      if (state[one] === i) state[one] = [...set].pop() ?? null;
+    } else {
+      set.add(i);
+      state[one] = i;
+    }
+  }
+  function pickItem(i) {
+    toggle('items', 'item', i);
+    drawAll(true, false);
   }
   function pickSource(i) {
-    state.src = state.src === i ? null : i;
+    toggle('srcs', 'src', i);
     usableTier();
-    itemTile();
-    sourceTile();
-    lists(false, true);
+    drawAll(false, true);
   }
 
   // ---------- filters ----------
@@ -495,10 +578,10 @@
       lists(false, false);
     });
     document.addEventListener('swg:nfs', () => {
-      const s = state.src != null && data.sources[state.src];
-      const it = state.item != null && data.items[state.item];
-      if (s && s.nfs && !nfsOn()) state.src = null;
-      if (it && it.nfs && !nfsOn()) state.item = null;
+      if (!nfsOn()) {
+        for (const i of [...state.srcs]) if (data.sources[i].nfs) toggle('srcs', 'src', i);
+        for (const i of [...state.items]) if (data.items[i].nfs) toggle('items', 'item', i);
+      }
       index();
       drawFilters();
       itemTile();

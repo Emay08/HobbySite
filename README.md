@@ -444,7 +444,7 @@ Star Wars Galaxies tools for the NFS server: **Ship Builder**, **Ship Loot** (`/
 
 ### Loot (`/swg/ground`)
 
-Two lists side by side, each with a tile above it: every item, and every mob, container or quest/script that gives one (highest CLVL first). Picking an item shows its stats and filters the sources to what gives it, with the odds per kill; picking a source does the reverse. Picking it again deselects it. Planets and *Found in* filter both lists. **Quest reward** marks items no attackable mob drops.
+Two lists side by side, each with a tile above it: every item, and every mob, container or quest/script that gives one (highest CLVL first). Picking an item shows its stats and filters the sources to what gives it, with the odds per kill; picking a source does the reverse. Picking it again deselects it. Several rows can be selected in each list; *any* / *all* sets whether the other list shows what goes with at least one of them or with every one. With several selected, the odds shown are the best among them. Planets and *Found in* filter both lists. **Quest reward** marks items no attackable mob drops.
 
 **Load or refresh the NFS data** (after updating the server source; takes a few seconds, changes nothing in the source):
 
@@ -462,7 +462,8 @@ How the numbers are worked out (ported from `LootManagerImplementation.cpp`, `Lo
 - A mob's damage types come from its weapon lists (each weapon equally likely), and each step of armor piercing takes 10 % off its damage. Special attacks are the listed ones that at least one of its weapons can use.
 - Planets come from spawn groups, lairs and `spawnMobile` calls. *Unknown* means no spawn was found (faction bases, bounty targets, mission mobs).
 - The Mustafar cube is a source of its own, and each item it makes lists its three pieces. Cube items and some quest rewards roll at your own level, which the server caps at 25.
-- Rewards that only exist in the client's quest tables aren't in the scripts, so they aren't listed. Names come from `doc/insert_strings.zip`; newer NFS items and mobs without a name there get one made from their script id.
+- Rewards that only exist in the client's quest tables aren't in the scripts, so they aren't listed.
+- Names come from the installed game (`C:\Program Files\SWGNFS`, or `--game "<folder>"`): the script reads the string tables and object templates in its `.tre` files (`web/lib/swgTre.js`), without changing them. `doc/insert_strings.zip` fills gaps, and anything still missing gets a name made from its script id; the script lists those.
 
 `node scripts/swg-import-ground.js <Core3 folder> --public "<label>"` rebuilds `swg-ground-public.json`, the list used to flag NFS-only content.
 

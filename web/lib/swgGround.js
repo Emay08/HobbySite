@@ -237,9 +237,9 @@ const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 /** "kashyyyk_main" → "kashyyyk"; null when it isn't a planet */
 const planetOf = (zone) => PLANETS.find((p) => zone === p || String(zone).startsWith(p + '_') || new RegExp('(^|_)' + p + '(_|$)').test(String(zone))) || null;
 
-function importGround({ root, custom = null, strings = null, publicList = null, log = () => {} }) {
+function importGround({ root, custom = null, strings = null, objectName = null, publicList = null, log = () => {} }) {
   const names = makeNames(strings);
-  const stats = { files: 0, unreadable: 0, missingFiles: [], missingItems: new Set(), missingObjects: new Set() };
+  const stats = { files: 0, unreadable: 0, missingFiles: [], missingItems: new Set(), missingObjects: new Set(), madeUp: new Set() };
 
   // ----- follow includeFile() from serverobjects.lua -----
   const locate = (base, rel) => {
@@ -284,6 +284,28 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
   log(`${mobTpl.size} mobiles, ${weaponLists.size} weapon lists, ${lairs.size} lairs, ${spawnGroups.size} spawn groups`);
 
   // ----- object templates, read when needed -----
+  // server object → client object: `x = object_a_b_shared_c:new {…}`, where objects.lua names the .iff
+  const clientIff = new Map();
+  if (objectName) {
+    for (const base of [root, custom]) {
+      for (const f of base ? walk(path.join(base, 'object')).filter((x) => path.basename(x) === 'objects.lua') : []) {
+        for (const m of read(f).matchAll(/^\s*(object_\w+)\s*=\s*\w+:new\s*\{[^{}]*?clientTemplateFileName\s*=\s*"([^"]+)"/gm)) clientIff.set(m[1], m[2].toLowerCase());
+      }
+    }
+  }
+  const sharedOf = new Map();
+  /** The name the client shows for an object, from its own template and string tables */
+  function clientName(iff) {
+    if (!objectName || !iff) return null;
+    objectTpl(iff);
+    const guess = iff.toLowerCase().replace(/([^/]+)$/, 'shared_$1');
+    for (const c of [clientIff.get(sharedOf.get(iff)), guess]) {
+      const v = c && names.at(objectName(c));
+      if (v && cleanName(v)) return cleanName(v);
+    }
+    return null;
+  }
+
   const objects = new Map();
   function objectTpl(iff) {
     if (objects.has(iff)) return objects.get(iff);
@@ -294,7 +316,10 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
       const f = path.join(base, ...rel);
       if (!isFile(f)) continue;
       const e = {};
-      runLua(read(f), e, (name, a) => { if (name === 'ObjectTemplates:addTemplate' && isTable(a[0])) tpl = a[0].k; });
+      const text = read(f);
+      const shared = /=\s*(object_\w+)\s*:new/.exec(stripComments(text));
+      if (shared) sharedOf.set(iff, shared[1]);
+      runLua(text, e, (name, a) => { if (name === 'ObjectTemplates:addTemplate' && isTable(a[0])) tpl = a[0].k; });
       if (tpl) break;
     }
     if (!tpl) stats.missingObjects.add(iff);
@@ -340,6 +365,14 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
     return o;
   }
 
+  /** its own loot name, else the object's in-game name, else one made from the script id */
+  function itemName(id, named, iff, c) {
+    const v = named || clientName(iff) || names.object(iff, c);
+    if (v) return cleanName(v);
+    stats.madeUp.add(id);
+    return pretty(id);
+  }
+
   function addItem(id) {
     if (itemIndex.has(id)) return itemIndex.get(id);
     const e = itemTpl.get(id);
@@ -350,7 +383,7 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
     if (/[\\/]junk[\\/]/.test(e.file)) c = 'junk';
     const custom = str(t.customObjectName);
     const named = custom ? (custom[0] === '@' ? names.at(custom) : custom) : null;
-    const out = { id, n: c === 'attachment' ? sub : sentence(cleanName(named || names.object(iff, c) || pretty(id))), c };
+    const out = { id, n: c === 'attachment' ? sub : sentence(itemName(id, named, iff, c)), c };
     if (sub) out.t = sub;
     describeObject(out, iff);
     const lvl = [num(t.minimumLevel), num(t.maximumLevel)];
@@ -380,7 +413,7 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
     const id = 'obj:' + iff;
     if (itemIndex.has(id)) return itemIndex.get(id);
     const [c, sub] = categorize(iff, null);
-    const out = { id, n: sentence(names.object(iff, c) || pretty(path.posix.basename(iff, '.iff'))), c, fixed: 1 };
+    const out = { id, n: sentence(clientName(iff) || names.object(iff, c) || pretty(path.posix.basename(iff, '.iff'))), c, fixed: 1 };
     if (sub) out.t = sub;
     const o = describeObject(out, iff);
     if (o && c === 'weapon') {
@@ -457,7 +490,7 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
     if (!o) { weaponIndex.set(iff, -1); return -1; }
     const c = weaponClass(iff, o);
     const dt = (sym(o.damageType) || 'KINETIC').toLowerCase();
-    const w = { n: names.object(iff, 'weapon') || (/default/.test(iff) ? 'Natural attack' : pretty(path.posix.basename(iff, '.iff').replace(/_ranged$/, ' (thrown)'))), c, dt, ap: AP[sym(o.armorPiercing)] || 0 };
+    const w = { n: clientName(iff) || names.object(iff, 'weapon') || (/default/.test(iff) ? 'Natural attack' : pretty(path.posix.basename(iff, '.iff').replace(/_ranged$/, ' (thrown)'))), c, dt, ap: AP[sym(o.armorPiercing)] || 0 };
     if (/unarmed_default/.test(iff)) w.n = 'Unarmed';
     if (/lightsaber/.test(iff) || dt === 'lightsaber') w.j = 1;
     weapons.push(w);
@@ -684,7 +717,11 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
     const w2 = weaponList(str(t.secondaryWeapon), dflt, primary);
     const w3 = weaponList(str(t.thrownWeapon), dflt);
     const res = listOf(t.resists).map((v) => num(v));
-    const rawName = str(t.customName) || names.at(str(t.objectName)) || pretty(id);
+    let rawName = str(t.customName) || names.at(str(t.objectName));
+    if (!rawName) {
+      rawName = pretty(id);
+      stats.madeUp.add(id);
+    }
     const hamMin = num(t.baseHAM);
     const s = {
       id,
@@ -754,7 +791,7 @@ function importGround({ root, custom = null, strings = null, publicList = null, 
   sources.sort((a, b) => b.l - a.l || a.n.localeCompare(b.n) || a.id.localeCompare(b.id));
   return {
     data: { planets: PLANETS, items, groups, weapons, lists, attacks, crystals: crystalStats(root), sources },
-    report: { ...stats, missingItems: [...stats.missingItems], missingObjects: [...stats.missingObjects], notAttackable, unused, noPlanet: sources.filter((s) => !s.p.length).length },
+    report: { ...stats, missingItems: [...stats.missingItems], missingObjects: [...stats.missingObjects], madeUp: [...stats.madeUp], notAttackable, unused, noPlanet: sources.filter((s) => !s.p.length).length },
   };
 }
 

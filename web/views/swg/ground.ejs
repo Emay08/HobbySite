@@ -37,7 +37,8 @@
       <select id="gd-dt" aria-label="Damage type" hidden></select>
       <select id="gd-ap" aria-label="Armor piercing" hidden></select>
     </div>
-    <ul id="gd-items" class="lt-list gd-list" role="listbox" aria-label="Loot items"></ul>
+    <div id="gd-items-sel" class="gd-sel"></div>
+    <ul id="gd-items" class="lt-list gd-list" role="listbox" aria-multiselectable="true" aria-label="Loot items"></ul>
   </section>
 
   <section class="card gd-list-card gd-a-slist" aria-label="Sources">
@@ -50,7 +51,8 @@
     <div class="gd-sub">
       <label class="gd-check gd-levels">CLVL <input type="number" id="gd-lmin" min="0" max="999" placeholder="min" aria-label="Lowest level"> to <input type="number" id="gd-lmax" min="0" max="999" placeholder="max" aria-label="Highest level"></label>
     </div>
-    <ul id="gd-srcs" class="lt-list gd-list" role="listbox" aria-label="Loot sources"></ul>
+    <div id="gd-srcs-sel" class="gd-sel"></div>
+    <ul id="gd-srcs" class="lt-list gd-list" role="listbox" aria-multiselectable="true" aria-label="Loot sources"></ul>
   </section>
 </div>
 

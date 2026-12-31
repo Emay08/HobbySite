@@ -1049,6 +1049,26 @@ body.wide .container { max-width: 1840px; }
 .gd-row .end { grid-row: 1 / 3; grid-column: -2; align-self: center; text-align: right; font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gd-row .lvl { grid-row: 1 / 3; align-self: center; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gd-srow .nm, .gd-srow .meta { grid-column: 2; }
+.gd-row .end small { display: block; font-size: .74rem; }
+.gd-row.shown { box-shadow: inset 3px 0 0 var(--accent); }
+.gd-row.on:not(.shown) { box-shadow: inset 3px 0 0 rgba(232,176,75,.45); }
+
+/* selected rows: a fixed height, so adding one doesn't push the list down */
+.gd-sel { height: 4.1rem; margin: .5rem 0; display: flex; flex-direction: column; gap: .35rem; justify-content: center; }
+.gd-match { display: flex; align-items: center; gap: .4rem; }
+.gd-match > .link { margin-left: auto; }
+.gd-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.gd-seg button { border: 0; background: var(--bg-sunken); color: var(--muted); font: inherit; padding: .1rem .65rem; cursor: pointer; }
+.gd-seg button + button { border-left: 1px solid var(--line); }
+.gd-seg button[aria-pressed="true"] { background: rgba(232,176,75,.2); color: var(--text); font-weight: 600; }
+.gd-seg button:focus-visible, .gd-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gd-picked { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: thin; }
+.gd-pick { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-sunken); font-size: .8rem; }
+.gd-pick.on { border-color: var(--accent); }
+.gd-pick button { border: 0; background: none; color: var(--text); font: inherit; padding: .12rem .5rem; cursor: pointer; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-pick button + button { color: var(--muted); padding-left: .1rem; }
+.gd-step { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.gd-step + .link { margin-left: 0; }
 
 @media (max-width: 860px) {
   .gd-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "itile" "ilist" "stile" "slist"; }
