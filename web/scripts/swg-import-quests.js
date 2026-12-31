@@ -90,3 +90,4 @@ some('quests in lib/swgQuestLines.js aren’t live any more', report.unknownQues
 some('lines have no known quest giver', report.noGiver);
 some('steps nothing describes (add them to lib/swgQuestText.js)', report.silent);
 some('screenplays couldn’t be read', report.unreadParks);
+some('space missions aren’t in any line (add them to lib/swgSpace.js)', report.spaceLeft);

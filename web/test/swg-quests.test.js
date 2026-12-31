@@ -69,3 +69,21 @@ test('quest data: NFS content is marked, the base game isn’t', () => {
     if (l.id.startsWith('npc-')) assert.ok(!l.nfs, l.id);
   }
 });
+
+test('quest data: pilot careers, instances, events and record keepers', () => {
+  const line = (id) => data.lines.find((l) => l.id === id);
+  const pilots = data.lines.filter((l) => l.id.startsWith('pilot-'));
+  assert.strictEqual(pilots.length, 9);
+  for (const l of pilots) {
+    for (const t of [1, 2, 3, 4]) assert.ok(l.q.filter((q) => q.n.startsWith(`Tier ${t}, mission`)).length >= 4, `${l.id} tier ${t}`);
+    assert.ok(l.q.some((q) => /^Master pilot/.test(q.n) && q.s.length === 2), l.id);
+    assert.ok(l.space && !l.l, l.id);
+  }
+  assert.strictEqual(line('raid-sher-kar').l, 400);
+  assert.match(line('raid-sher-kar').lock, /06:00/);
+  assert.strictEqual(line('event-world-boss').l, 350); // the easiest of the six
+  assert.ok(line('event-kessel').t.includes('event'));
+  for (const l of data.lines) for (const t of [].concat(l.t || [])) assert.ok(['ground', 'space', 'instance', 'event'].includes(t), l.id);
+  // 25 quest givers on Tatooine, 8 on Dantooine and three theme parks
+  assert.strictEqual(data.lines.filter((l) => l.reset).length, 36);
+});

@@ -471,7 +471,7 @@ How the numbers are worked out (ported from `LootManagerImplementation.cpp`, `Lo
 
 ### Quests (`/swg/quests`)
 
-Every quest line on the server, filtered by starting planet, CLVL, repeatability, side, rewards, space missions, requirements and lockouts, with a search over names, quest givers, steps and rewards. Each opens to its steps and what each one pays. The filters are kept in the address, so a filtered list can be bookmarked.
+Every quest line on the server, filtered by type, starting planet, CLVL, repeatability, side, rewards, space missions, requirements and lockouts, with a search over names, quest givers, steps and rewards. Each opens to its steps and what each one pays. The filters are kept in the address, so a filtered list can be bookmarked. The list starts with the highest CLVL; a different sort is remembered in that browser.
 
 **Load or refresh the data** (on the PC with the game; takes about half a minute, changes nothing in the source or the game):
 
@@ -487,8 +487,11 @@ Where the lines come from:
 - **Kashyyyk, Mustafar and the clone relics**: the quest tables, plus the custom scripts for who gives each quest and what's live. `web/lib/swgQuestLines.js` groups the quests into lines; `web/lib/swgQuestText.js` words the steps the tables only hold a signal for.
 - **Theme parks and NPC jobs**: read from the screenplays (`ThemeParkLogic`). The Jedi trials come from `jedi/trialData.lua`.
 - **Other base-game quests** (Hero of Tatooine, the Corellian corvette, the Aurilia village…) are written out by hand in `web/lib/swgQuestScripted.js`, because their steps are code. If one changes on the server, change it there.
+- **Dungeons, raid bosses and server events**: written out by hand in `web/lib/swgQuestInstances.js`; levels come from the mob scripts.
+- **Pilot careers, space stations and other jobs in space**: read from the space screenplays by `web/lib/swgSpace.js`, which lists who gives what; titles come from the game files.
+- **Record keepers**: which quests one can reset is read from `screenplays/record_keepers`.
 
-The script lists live quests that aren't in a line yet, and steps it has no words for. *CLVL* is the toughest opponent that can't be avoided: with a choice of paths the easiest counts, and for "kill 10 of a group" the group's lowest-level member. Seasonal events and the pilot squadrons' careers aren't included.
+The script lists live quests that aren't in a line yet, and steps it has no words for. *CLVL* is the toughest opponent that can't be avoided: with a choice of paths the easiest counts, and for "kill 10 of a group" the group's lowest-level member. Seasonal events aren't included.
 
 ## Adding more tools later
 

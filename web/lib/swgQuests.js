@@ -17,7 +17,8 @@ const zlib = require('zlib');
 const { runLua, isTable, sym, stripComments } = require('./swgLua');
 const V = require('./swgConvo');
 const LINES = require('./swgQuestLines');
-const SCRIPTED = require('./swgQuestScripted');
+const SCRIPTED = [...require('./swgQuestScripted'), ...require('./swgQuestInstances')];
+const { spaceLines } = require('./swgSpace');
 const { SIGNALS, SILENT, OBJECTS, PEOPLE, ITEMS, QUEST_TITLES } = require('./swgQuestText');
 
 const walk = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : d.name.endsWith('.lua') ? [path.join(dir, d.name)] : [])) : []);
@@ -413,6 +414,7 @@ const PARKS = {
   KraytDragonSkull: 'The krayt dragon skull', ZicxBugBomb: 'The Zicx bug bomb',
   ThemeParkMarauderCharal: 'Endor marauders: Charal', ThemeParkMarauderRaglithJorak: 'Endor marauders: Raglith Jorak', ThemeParkMarauderSzingoTerak: 'Endor marauders: Szingo Terak',
 };
+const KEEPERS = { jabba_park: 'Record keeper in Jabba’s palace', imperial_park: 'Record keeper in the Emperor’s Retreat', rebel_park: 'Record keeper at the Rebel hideout on Corellia', planet_tatooine: 'Record keeper in Mos Eisley (3385, -4793)', planet_dantooine: 'Record keeper at the Dantooine mining outpost (-604, 2538)' };
 const FACTIONS = { FACTIONIMPERIAL: 'imperial', FACTIONREBEL: 'rebel' };
 
 function lootGroups(root, rewards) {
@@ -432,8 +434,8 @@ function lootGroups(root, rewards) {
 function themeParks(root, ctx) {
   const { mobiles, rewards, at } = ctx;
   const group = lootGroups(root, rewards);
-  const keepers = new Set();
-  for (const f of walk(path.join(root, 'screenplays', 'record_keepers'))) for (const m of read(f).matchAll(/=\s*"(\w+)"/g)) keepers.add(m[1]);
+  const keepers = new Map(); // theme park or quest giver → the record keeper who can reset it
+  for (const f of walk(path.join(root, 'screenplays', 'record_keepers'))) for (const m of read(f).matchAll(/=\s*"(\w+)"/g)) keepers.set(m[1], KEEPERS[path.basename(f, '.lua')] || 'A record keeper');
   const lines = [];
   for (const f of [...walk(path.join(root, 'screenplays', 'themepark')), ...walk(path.join(root, 'screenplays', 'tasks'))]) {
     const text = read(f);
@@ -466,7 +468,7 @@ function themeParks(root, ctx) {
         id: 'npc-' + m[1].toLowerCase(), n: title, p: planet, src: 'classic', g: generic ? `Any ${path.basename(f, '.lua')} who offers work` : quests[0].n, ...(quests[0].at ? { pos: quests[0].at } : {}),
         rep: generic ? 'yes' : 'no', ...(fac ? { fac } : {}),
         ...(elite || k.requiredFaction ? { req: [k.requiredFaction ? `200 ${pretty(k.requiredFaction)} faction` : '', elite ? 'An elite combat profession' : ''].filter(Boolean).join('; ') } : {}),
-        ...(keepers.has(m[1]) ? { note: 'A record keeper can reset it once, so it can be done a second time.' } : {}),
+        ...(keepers.has(m[1]) ? { reset: keepers.get(m[1]) } : {}),
         q: quests.map(({ at: _, w: __, ...q }) => q),
       });
     }
@@ -515,7 +517,7 @@ function scripted({ mobiles, report }) {
           const text = t.replace(/\{(\w+)\}/g, (_, id) => {
             const m = mobiles.get(id);
             if (!m) { report.unknownQuests.push(`${file}: ${id}`); return pretty(id); }
-            l = Math.max(l, m.l);
+            l = x.low && l ? Math.min(l, m.l) : Math.max(l, m.l);
             return `${m.n} (CL ${m.l})`;
           });
           if (!(x.any && side)) g++;
@@ -586,13 +588,13 @@ const topLevel = (quests) => {
  */
 function importQuests({ root, custom, tables: tableFile, strings = null, objectName = null, ground = null }) {
   const at = (ref) => { const m = /^@([^:]+):(.+)$/.exec(ref || ''); const f = m && strings && strings.get(m[1]); return (f && f.get(m[2].toLowerCase())) || null; };
-  const report = { silent: [], unplaced: [], unreadParks: [], unknownQuests: [], cut: 0, noGiver: [] };
+  const report = { silent: [], unplaced: [], unreadParks: [], unknownQuests: [], cut: 0, noGiver: [], spaceLeft: [] };
   const scripts = custom ? [custom, root] : [root];
   const load = (dirs) => dirs.flatMap(walk).map((file) => ({ file, text: read(file) }));
   const mobiles = readMobiles([...walk(path.join(root, 'mobile')), ...(custom ? walk(path.join(custom, 'mobile')) : [])], at);
   const rewards = rewardNames({ ground, at, objectName, scripts });
   const ctx = { mobiles, rewards, at, report };
-  const lines = [...themeParks(root, ctx), ...scripted(ctx), ...jediTrials(root, ctx)];
+  const lines = [...themeParks(root, ctx), ...scripted(ctx), ...jediTrials(root, ctx), ...spaceLines({ ...ctx, files: [...walk(path.join(root, 'screenplays', 'space', 'squadrons')), ...walk(path.join(root, 'screenplays', 'space', 'missions'))].filter((f) => /\.lua$/.test(f)).map((file) => ({ file, text: read(file) })) })];
 
   if (custom && tableFile && (tableFile.zip || (tableFile.files || []).length)) {
     const play = load([path.join(custom, 'screenplays')]);
@@ -611,6 +613,13 @@ function importQuests({ root, custom, tables: tableFile, strings = null, objectN
     const used = new Set(LINES.flatMap((l) => l.q.flat()));
     report.unplaced = [...live].filter((q) => tables.has(q) && !used.has(q) && !LINES.skip.has(q));
     report.unknownQuests = [...used].filter((q) => (q.startsWith('space:') ? !missions.has(q.slice(6)) : !live.has(q) || !tables.has(q)));
+
+    // the game's title, plus the profession when only one can take that version (topLevel goes by it)
+    const questName = (q) => {
+      const own = QUEST_TITLES[q] || title(q);
+      const real = at(`@quest/ground/${q}:journal_entry_title`);
+      return real ? real + ((/ \(\w+\)$/.exec(QUEST_TITLES[q] || '') || [])[0] || '') : own;
+    };
 
     for (const L of LINES) {
       const giverOf = (q) => (q.startsWith('space:') ? J.flies.get(q.slice(6)) : J.grants.get(q)) || [];
@@ -641,7 +650,7 @@ function importQuests({ root, custom, tables: tableFile, strings = null, objectN
           if (L.foes && q === [L.q[0]].flat()[0]) for (const id of L.foes) { const m = mobiles.get(id); if (m) s.push({ g: 1 + (s.length ? s[s.length - 1].g : 0), t: `Defeat ${m.n} (CL ${m.l})`, l: m.l }); }
           const extra = L.also && L.also[q];
           if (extra && extra.length) { if (!s.length) s.push({ g: 1, t: 'Finish the quest' }); const z = s[s.length - 1]; z.rw = [...(z.rw || []), ...extra]; }
-          return { id: q, n: at(`@quest/ground/${q}:journal_entry_title`) || QUEST_TITLES[q] || title(q), ...(who && who !== giver ? { w: who } : {}), ...(alt ? { alt: 1 } : {}), s, again: again(q) };
+          return { id: q, n: questName(q), ...(who && who !== giver ? { w: who } : {}), ...(alt ? { alt: 1 } : {}), s, again: again(q) };
         });
       });
       // repeatable when every quest in the line can be taken again
@@ -651,7 +660,7 @@ function importQuests({ root, custom, tables: tableFile, strings = null, objectN
       lines.push({
         id: L.id, n: L.n, p, src: p === 'mustafar' ? 'mustafar' : /^Clone relics/.test(L.n) ? 'clone' : 'kashyyyk', nfs: 1, ...(giver ? { g: giver } : {}),
         ...(L.at ? { at: L.at } : spot && spot.place ? { at: spot.place } : {}), ...(spot && spot.pos && spot.planet === p ? { pos: spot.pos } : {}),
-        rep, ...(L.lock ? { lock: L.lock } : {}), ...(L.fac ? { fac: L.fac } : {}), ...(L.req ? { req: L.req } : {}), ...(L.note ? { note: L.note } : {}), ...(L.wager ? { wager: L.wager } : {}),
+        ...(L.t ? { t: L.t } : {}), rep, ...(L.lock ? { lock: L.lock } : {}), ...(L.fac ? { fac: L.fac } : {}), ...(L.req ? { req: L.req } : {}), ...(L.note ? { note: L.note } : {}), ...(L.wager ? { wager: L.wager } : {}),
         ...(L.final ? { final: L.final } : {}),
         q: quests.map(({ again: a, ...q }) => ({ ...q, ...(rep === 'partly' && a ? { rep: 1 } : {}) })),
       });
@@ -671,7 +680,7 @@ function importQuests({ root, custom, tables: tableFile, strings = null, objectN
     const top = topLevel(l.q);
     if (top) Object.assign(l, { l: top.l, by: top.by });
     if (l.q.some((q) => q.s.some((s) => s.space))) l.space = 1;
-    const ends = l.q.filter((q) => (l.final ? q.id === l.final : true) && q.s.some((s) => s.rw));
+    const ends = l.q.filter((q) => (l.final ? q.id === l.final : true) && !(l.t === 'space' && q.rep && l.q.some((x) => !x.rep)) && q.s.some((s) => s.rw));
     const end = ends[ends.length - 1];
     const same = end ? (end.alt ? ends.filter((q) => q.alt) : [end]) : [];
     // the last step that pays; steps side by side at the end are a choice or all paid together
@@ -679,7 +688,7 @@ function importQuests({ root, custom, tables: tableFile, strings = null, objectN
     delete l.final;
   }
   lines.sort((a, b) => a.n.localeCompare(b.n));
-  return { data: { planets: PLANETS.filter((p) => lines.some((l) => l.p === p)), lines }, report };
+  return { data: { planets: PLANETS.filter((p) => lines.some((l) => l.p === p || (l.ps || []).includes(p))), lines }, report };
 }
 const title = (q) => pretty(q.replace(/^space:/, '').replace(/^(ep3|som)_(clone_relics|forest|hunt|hunting|myyydril|trando|kachirho|rryatt|kenobi|avatar|stren)_/, '')).replace(/ (\d)$/, ', part $1');
 

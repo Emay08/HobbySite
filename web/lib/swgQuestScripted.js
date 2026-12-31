@@ -59,17 +59,17 @@ const lines = [
     ['The flora warehouse', [['Speak with the tactical officer'], ['Clear the warehouse: {coa3_warehouse_captain}, {coa3_warehouse_guard} and {coa3_warehouse_thug}'], ['Take the Alderaanian flora, destroy the warehouse and return']]],
     ['The facility', [['Speak with Princess Leia (Rebel) or General Veers (Imperial)'], ['Defend or destroy the facility; you have 20 minutes', ['750 faction', 'Badge: Cries of Alderaan: Final Chapter']]]],
   ] },
-  { id: 'warren', n: 'The Warren', p: 'dantooine', g: 'O’Evitt Piboi', pos: [-558, -3736], file: 'dungeon/warren', rep: 'no', q: [
+  { id: 'warren', t: ['ground', 'instance'], n: 'The Warren', p: 'dantooine', g: 'O’Evitt Piboi', pos: [-558, -3736], file: 'dungeon/warren', rep: 'no', q: [
     ['Compassion', [['Get the entry passkey from O’Evitt Piboi'], ['Find the farewell letter inside the Warren; {teraud_loyalist} guard the place'], ['Give the letter to Mirla', ['Badge: Warren Compassion']]]],
     ['The evidence', [['Download the evidence from the four terminals, and the encryption key; Colonel Teraud ({bors_teraud}) is in the control center'], ['Bring it to Captain Heff on Naboo', ['Badge: Warren Hero', '500 Imperial faction']]]],
   ] },
-  { id: 'dwb-imperial', n: 'Death Watch bunker: the Overlord’s blood', p: 'tatooine', g: 'Commander D’krn', at: 'Bestine', pos: [-1158, -3526], file: 'dungeon/death_watch_bunker', fac: 'imperial', rep: 'no', q: [
+  { id: 'dwb-imperial', t: ['ground', 'instance'], n: 'Death Watch bunker: the Overlord’s blood', p: 'tatooine', g: 'Commander D’krn', at: 'Bestine', pos: [-1158, -3526], file: 'dungeon/death_watch_bunker', fac: 'imperial', rep: 'no', q: [
     ['The blood sample', [['Go to the Death Watch bunker on Endor, at -4681, 4325'], ['Kill {death_watch_overlord} for a sample of his blood'], ['Bring the sample back', ['500 Imperial faction']]]],
   ] },
-  { id: 'dwb-rebel', n: 'Death Watch bunker: the kidnapped scientist', p: 'corellia', g: 'Lutin Nightstalker', pos: [-214, -4445], file: 'dungeon/death_watch_bunker', fac: 'rebel', rep: 'no', q: [
+  { id: 'dwb-rebel', t: ['ground', 'instance'], n: 'Death Watch bunker: the kidnapped scientist', p: 'corellia', g: 'Lutin Nightstalker', pos: [-214, -4445], file: 'dungeon/death_watch_bunker', fac: 'rebel', rep: 'no', q: [
     ['The scientist', [['Go to the Death Watch bunker on Endor, at -4681, 4325'], ['Find the scientist inside', ['487 credits']], ['Return to Lutin Nightstalker', ['30 Rebel faction']]]],
   ] },
-  { id: 'dwb-mine', n: 'Death Watch bunker: the mine', p: 'endor', g: 'The foreman', at: 'Death Watch bunker', pos: [-4681, 4325], file: 'dungeon/death_watch_bunker', rep: 'partly', q: [
+  { id: 'dwb-mine', t: ['ground', 'instance'], n: 'Death Watch bunker: the mine', p: 'endor', g: 'The foreman', at: 'Death Watch bunker', pos: [-4681, 4325], file: 'dungeon/death_watch_bunker', rep: 'partly', q: [
     ['The drill battery', [['Get the medicine from the medical droid upstairs and give it to Haldo, the crazed miner, who hands over the drill battery'], ['Have the workshop droid clean the battery'], ['Bring it to the foreman', ['Ore from the mining drill']]]],
     ['The vents', [['Ask the technician to release the vent droid, and keep it alive while it repairs the ventilation', ['Opens the way deeper into the mine']]]],
   ] },
@@ -96,10 +96,10 @@ const lines = [
   { id: 'librarian', n: 'The librarian’s trivia', p: 'naboo', g: 'The librarian', at: 'Theed', file: 'tasks/naboo/librarian.lua', rep: 'yes', note: 'The badge comes once.', q: [
     ['Trivia', [['Answer 20 questions in a row correctly', ['Badge']]]],
   ] },
-  { id: 'emperors-access', n: 'Access to the Emperor’s Retreat', p: 'naboo', g: 'Naboo space station', at: 'In space', file: 'space/squadrons/NabooEmperorsAccessQuestScreenplay.lua', fac: 'imperial', rep: 'no', req: 'Imperial pilot, tier 1 finished', q: [
+  { id: 'emperors-access', t: 'space', n: 'Access to the Emperor’s Retreat', p: 'naboo', g: 'Naboo space station', at: 'In space', file: 'space/squadrons/NabooEmperorsAccessQuestScreenplay.lua', fac: 'imperial', rep: 'no', req: 'Imperial pilot, tier 1 finished', q: [
     ['Six missions', [['In space over Naboo: defend an Imperial freighter from a Rebel wing', null, { space: 1 }], ['In space over Yavin 4: take a ship to the drop point through Rebel attacks', null, { space: 1 }], ['In space over Yavin 4: fly the patrol', null, { space: 1 }], ['In space over Yavin 4: fight off three surprise attacks', null, { space: 1 }], ['Speak with the guard at the door of the Emperor’s Retreat', ['10,000 credits', 'Entry to the Emperor’s Retreat']]]],
   ] },
-  { id: 'jabba-access', n: 'Access to Jabba’s palace', p: 'tatooine', g: 'Tatooine space station', at: 'In space', file: 'space/squadrons/TatooineJabbaAccessQuestScreenplay.lua', rep: 'no', req: 'Smuggler squadron pilot', q: [
+  { id: 'jabba-access', t: 'space', n: 'Access to Jabba’s palace', p: 'tatooine', g: 'Tatooine space station', at: 'In space', file: 'space/squadrons/TatooineJabbaAccessQuestScreenplay.lua', rep: 'no', req: 'Smuggler squadron pilot', q: [
     ['Four missions', [['In space over Tatooine: rescue a Hutt transport from an Imperial attack', null, { space: 1 }], ['In space over Yavin 4: take a freighter to the drop point through attacks', null, { space: 1 }], ['In space over Yavin 4: fight the battle that follows; you go on whether you win or lose', null, { space: 1 }], ['In space over Yavin 4: destroy the target', null, { space: 1 }], ['Speak with the guard at the door of Jabba’s palace', ['10,000 credits', 'Entry to Jabba’s palace']]]],
   ] },
   { id: 'nova-orion', n: 'New player tasks on Nova Orion station', p: null, g: 'The profession trainers', at: 'Nova Orion station', nfs: 1, file: 'nova_orion_station (custom scripts)', rep: 'no', req: 'New characters', q: [
@@ -123,7 +123,7 @@ const PLANET_POS = {
 };
 const GOAL = { assassinate: 'Kill the target aboard', destroy: 'Destroy the corvette', rescue: 'Rescue the prisoner' };
 for (const [id, [who, p, at, pos, goal, fac, pay]] of Object.entries(PLANET_POS)) {
-  lines.push({ id: 'corvette-' + id, n: `Corellian corvette: ${goal} (${who})`, p, g: who, ...(at ? { at } : {}), ...(pos ? { pos } : {}), ...(fac ? { fac } : {}), rep: 'yes', file: 'dungeon/corellian_corvette', note: 'The corvette is a group instance; once aboard you have an hour.', q: [
+  lines.push({ id: 'corvette-' + id, n: `Corellian corvette: ${goal} (${who})`, p, g: who, ...(at ? { at } : {}), ...(pos ? { pos } : {}), ...(fac ? { fac } : {}), rep: 'yes', t: 'instance', file: 'dungeon/corellian_corvette', note: 'The corvette is a group instance; once aboard you have an hour.', q: [
     ['The intelligence', [['Search the hideouts on Talus, Naboo and Lok for the right document'], [`Bring what you find to ${who}`, [pay + ' for each wrong document you turn in', 'A ticket to the corvette']]]],
     ['The corvette', [['Take the shuttle to the corvette'], [`${GOAL[goal]}; toughest there: {rebel_super_battle_droid}`, ['Badge the first time']], [`Return to ${who}`, ['Schematic: AV-21 landspeeder']]]],
   ] });

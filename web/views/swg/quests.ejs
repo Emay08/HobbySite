@@ -12,13 +12,24 @@
 <section class="card gd-shared qs-filters" aria-label="Filters">
   <input id="qs-q" type="search" placeholder="Search quests: name, quest giver, step, reward…" aria-label="Search quests" autocomplete="off" spellcheck="false">
   <div class="gd-filter-row">
+    <span class="gd-filter-label">Type</span>
+    <div id="qs-types" class="gd-chips" role="group" aria-label="Type"></div>
+  </div>
+  <div class="gd-filter-row">
     <span class="gd-filter-label">Starts on</span>
     <div id="qs-planets" class="gd-chips" role="group" aria-label="Starting planet"></div>
   </div>
   <div class="gd-filter-row">
     <span class="gd-filter-label">CLVL</span>
     <div class="gd-sub qs-sub">
-      <label class="gd-check gd-levels"><input type="number" id="qs-lmin" min="0" max="999" placeholder="min" aria-label="Lowest level of the toughest opponent"> to <input type="number" id="qs-lmax" min="0" max="999" placeholder="max" aria-label="Highest level of the toughest opponent"></label>
+      <div class="qs-slider" role="group" aria-label="Level of the toughest opponent">
+        <div class="range-slider">
+          <div class="range-track"><div id="qs-fill" class="range-fill"></div></div>
+          <input type="range" id="qs-lmin" min="0" max="400" step="5" value="0" aria-label="Lowest level">
+          <input type="range" id="qs-lmax" min="0" max="400" step="5" value="400" aria-label="Highest level">
+        </div>
+        <output id="qs-lvals" for="qs-lmin qs-lmax">Any</output>
+      </div>
       <label class="gd-check"><input type="checkbox" id="qs-nofight"> No fighting</label>
       <span class="muted small">Level of the toughest opponent you have to fight</span>
     </div>
@@ -41,8 +52,9 @@
       <label class="gd-check"><input type="checkbox" id="qs-ground"> No space missions</label>
       <label class="gd-check"><input type="checkbox" id="qs-free"> No requirements</label>
       <label class="gd-check"><input type="checkbox" id="qs-lock"> With a lockout timer</label>
+      <label class="gd-check"><input type="checkbox" id="qs-reset"> A record keeper can reset</label>
     </div>
-    <button id="qs-reset" class="link small gd-reset" type="button">Clear all filters</button>
+    <button id="qs-clear" class="link small gd-reset" type="button">Clear all filters</button>
   </div>
 </section>
 
@@ -50,9 +62,9 @@
   <p id="qs-count" class="muted" aria-live="polite"></p>
   <label class="gd-check small">Sort by
     <select id="qs-sort">
-      <option value="name">Name</option>
-      <option value="low">CLVL, lowest first</option>
       <option value="high">CLVL, highest first</option>
+      <option value="low">CLVL, lowest first</option>
+      <option value="name">Name</option>
       <option value="credits">Most credits</option>
     </select>
   </label>

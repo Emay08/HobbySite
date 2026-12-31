@@ -1098,6 +1098,9 @@ body.wide .container { max-width: 1840px; }
 /* ---------- SWG quests ---------- */
 .qs-filters .gd-filter-label { flex-basis: 5.4rem; }
 .qs-sub { min-height: 0; gap: .4rem 1.1rem; }
+.qs-slider { display: flex; align-items: center; gap: .8rem; flex: 0 1 26rem; min-width: 0; }
+.qs-slider .range-slider { flex: 1; min-width: 0; }
+.qs-slider output { flex: 0 0 5.2rem; font-size: .88rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; margin: 0 0 .6rem; }
 .qs-bar p { margin: 0 auto 0 0; }
 .qs-bar select { width: auto; padding: .25rem .5rem; font-size: .84rem; }
@@ -1140,4 +1143,5 @@ body.wide .container { max-width: 1840px; }
   .qs-body { padding-left: .9rem; }
   .qs-filters .gd-filter-row { flex-wrap: wrap; gap: .25rem .75rem; }
   .qs-filters .gd-filter-label { flex-basis: 100%; }
+  .qs-slider { flex-basis: 100%; }
 }
