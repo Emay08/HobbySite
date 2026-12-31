@@ -25,7 +25,7 @@
   </nav>
   <% } else if (path && path.startsWith('/swg')) { %>
   <nav class="subnav">
-    <% for (const [href, label] of [['/swg/ships', 'Ship Builder'], ['/swg/loot', 'Ship Loot'], ['/swg/crafting', 'Crafting'], ['/swg/ground', 'Loot']]) { %>
+    <% for (const [href, label] of [['/swg/ships', 'Ship Builder'], ['/swg/shiploot', 'Ship Loot'], ['/swg/crafting', 'Crafting'], ['/swg/ground', 'Loot'], ['/swg/quests', 'Quests']]) { %>
       <a href="<%= href %><%= href === '/swg/crafting' && path.startsWith('/swg/ships') ? '?from=ships' : '' %>" class="<%= path.startsWith(href) ? 'active' : '' %>"><%= label %></a>
     <% } %>
     <% if (user.nfs) { %>

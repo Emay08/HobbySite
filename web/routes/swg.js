@@ -6,7 +6,7 @@ const { getDb } = require('../lib/db');
 const { withoutNfs } = require('../lib/swgGround');
 
 /**
- * SWG tools — Ship Builder, Ship Loot (/loot), Crafting, Loot (/ground: mobs, containers, quests).
+ * SWG tools — Ship Builder, Ship Loot (/shiploot), Crafting, Loot (/ground: mobs, containers, quests), Quests.
  *
  * All the math runs in the browser (public/swg-calc.js, public/swg-loot-calc.js). The server
  * renders the pages, serves the chassis list (data/swg-ships.json, scripts/swg-import-ships.js)
@@ -14,7 +14,8 @@ const { withoutNfs } = require('../lib/swgGround');
  * `swg_builds` and saved components (looted parts and RE projects) in `swg_components`,
  * one doc per name. The Crafting page reads data/swg-crafting.json (scripts/swg-import-crafting.js)
  * and keeps crafted items in `swg_crafted`, one doc per name. The Loot page reads
- * data/swg-ground.json (scripts/swg-import-ground.js) and saves nothing.
+ * data/swg-ground.json (scripts/swg-import-ground.js) and saves nothing; neither does the Quests
+ * page, which reads data/swg-quests.json (scripts/swg-import-quests.js).
  */
 const router = express.Router();
 const COLLECTION = 'swg_builds';
@@ -23,6 +24,7 @@ const SHIPS_FILE = path.join(__dirname, '..', 'data', 'swg-ships.json');
 const LOOT_FILE = path.join(__dirname, '..', 'data', 'swg-loot.json');
 const CRAFTING_FILE = path.join(__dirname, '..', 'data', 'swg-crafting.json');
 const GROUND_FILE = path.join(__dirname, '..', 'data', 'swg-ground.json');
+const QUESTS_FILE = path.join(__dirname, '..', 'data', 'swg-quests.json');
 const CRAFTED = 'swg_crafted';
 const COMPONENT_TYPES = ['armor', 'booster', 'droid_interface', 'engine', 'reactor', 'shield_generator', 'weapon', 'weapon_capacitor'];
 const COMPONENT_KINDS = ['loot', 're', 'crafted'];
@@ -54,10 +56,13 @@ const page = (view, title, tab) => (req, res) => res.render('swg/' + view, { tit
 
 router.get('/', (req, res) => res.redirect('/swg/ships'));
 router.get('/ships', page('ships', 'Ship builder', 'ships'));
-router.get('/loot', page('loot', 'Ship loot', 'loot'));
+router.get('/shiploot', page('loot', 'Ship loot', 'loot'));
+// The page's old address; keeps ?slot=… and ?edit=…
+router.get('/loot', (req, res) => res.redirect(301, '/swg/shiploot' + req.originalUrl.slice(req.originalUrl.split('?')[0].length)));
 router.get('/ground', page('ground', 'Loot', 'ground'));
 // Not in the navigation: linked from the Loot page
 router.get('/ground/penalties', (req, res, next) => (nfsOn(req) ? page('penalties', 'NFS loot penalties', 'ground')(req, res, next) : res.redirect('/swg/ground')));
+router.get('/quests', page('quests', 'Quests', 'quests'));
 router.get('/crafting', page('crafting', 'Crafting', 'crafting'));
 
 // Users an admin has turned NFS content off for don't get NFS-only ships or schematics at all.
@@ -69,24 +74,28 @@ router.get('/api/loot', (req, res) => {
   res.type('json').send(lootJson());
 });
 
-// Ground loot, with and without NFS-only content. A few MB of JSON, so it's kept compressed.
-const groundCache = new Map();
-function groundFile(nfs) {
-  if (!groundCache.has(nfs)) {
-    const text = fs.readFileSync(GROUND_FILE, 'utf8');
-    const json = Buffer.from(nfs ? text : JSON.stringify(withoutNfs(JSON.parse(text))));
-    groundCache.set(nfs, { json, gzip: zlib.gzipSync(json) });
+// Ground loot and quests, with and without NFS-only content. Big JSON, so it's kept compressed.
+const withoutNfsQuests = (d) => { const lines = d.lines.filter((l) => !l.nfs); return { ...d, planets: d.planets.filter((p) => lines.some((l) => l.p === p || (l.ps || []).includes(p))), lines }; };
+const bigFiles = new Map();
+function bigFile(file, strip, nfs) {
+  const key = file + nfs;
+  if (!bigFiles.has(key)) {
+    const text = fs.readFileSync(file, 'utf8');
+    const json = Buffer.from(nfs ? text : JSON.stringify(strip(JSON.parse(text))));
+    bigFiles.set(key, { json, gzip: zlib.gzipSync(json) });
   }
-  return groundCache.get(nfs);
+  return bigFiles.get(key);
 }
-router.get('/api/ground', (req, res) => {
-  const d = groundFile(!!nfsOn(req));
+const sendBig = (file, strip) => (req, res) => {
+  const d = bigFile(file, strip, !!nfsOn(req));
   const gzip = req.acceptsEncodings('gzip') === 'gzip';
   // revalidated every time (ETag), so a new import shows up on the next page load
   res.set({ 'Cache-Control': 'private, no-cache', Vary: 'Accept-Encoding' });
   if (gzip) res.set('Content-Encoding', 'gzip');
   res.type('json').send(gzip ? d.gzip : d.json);
-});
+};
+router.get('/api/ground', sendBig(GROUND_FILE, withoutNfs));
+router.get('/api/quests', sendBig(QUESTS_FILE, withoutNfsQuests));
 
 // What a user gets: without NFS-only schematics when NFS content is off for them, and without
 // the schematics an admin excluded for them. A few variants are kept ready.

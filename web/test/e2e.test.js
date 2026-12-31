@@ -587,12 +587,15 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     const page = await html('/swg/ships');
     assert.match(page, /<h1>Ship Builder<\/h1>/);
     assert.match(page, /Ship Builder[\s\S]*Loot[\s\S]*Crafting/);
-    assert.match(await html('/swg/loot'), /Add to RE Project/);
+    assert.match(await html('/swg/shiploot'), /Add to RE Project/);
     assert.match(await html('/swg/crafting'), /<h1>Crafting<\/h1>/);
     assert.match(await html('/swg/ground'), /<h1>Loot<\/h1>[\s\S]*href="\/swg\/ground\/penalties"/);
     assert.match(await html('/swg/ground/penalties'), /<h1>NFS loot penalties<\/h1>/);
     const ground = await (await req('/swg/api/ground')).json();
     assert.ok(ground.items.length > 500 && ground.sources.length > 500);
+    assert.match(await html('/swg/quests'), /<h1>Quests<\/h1>/);
+    const quests = await (await req('/swg/api/quests')).json();
+    assert.ok(quests.lines.length > 200 && quests.lines.every((l) => l.n && l.q.length));
     const json = { 'content-type': 'application/json', accept: 'application/json' };
     const { ships } = await (await req('/swg/api/ships', { headers: json })).json();
     assert.ok(ships.length >= 30);

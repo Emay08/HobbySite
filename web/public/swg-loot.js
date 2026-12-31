@@ -697,7 +697,7 @@ const TRASH_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="
       if (!panel.hidden && !panel.contains(e.target) && !e.target.closest('#lt-comp-saveload, #re-saveload')) closePanel();
     });
 
-    // arriving from a ship builder slot: /swg/loot?slot=weapon_1, or ?slot=…&edit=<saved component>
+    // arriving from a ship builder slot: /swg/shiploot?slot=weapon_1, or ?slot=…&edit=<saved component>
     const qs = new URLSearchParams(location.search);
     const editName = qs.get('edit');
     if (qs.get('slot')) {

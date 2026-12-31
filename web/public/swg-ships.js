@@ -236,7 +236,7 @@
         const edit = el('a', {
           draggable: 'false',
           class: 'icon-btn icon-edit',
-          href: (crafted ? '/swg/crafting?slot=' : '/swg/loot?slot=') + encodeURIComponent(slot) + (crafted && launcherKind(slot) ? '&launcher=' + launcherKind(slot) : '') + '&edit=' + encodeURIComponent(c.name),
+          href: (crafted ? '/swg/crafting?slot=' : '/swg/shiploot?slot=') + encodeURIComponent(slot) + (crafted && launcherKind(slot) ? '&launcher=' + launcherKind(slot) : '') + '&edit=' + encodeURIComponent(c.name),
           title: 'Edit ' + c.name + ' on the ' + (crafted ? 'Crafting' : 'Loot') + ' page', 'aria-label': 'Edit ' + c.name,
         });
         edit.innerHTML = EDIT_SVG;
@@ -446,7 +446,7 @@
     menuEl = el('div', { class: 'swg-menu card', role: 'dialog', 'aria-label': 'Change ' + slotLabel(slot) },
       el('div', { class: 'swg-panel-head' }, el('h3', null, slotLabel(slot)), el('button', { type: 'button', class: 'link', 'aria-label': 'Close', onclick: closeMenu }, '✕')),
       el('div', { class: 'swg-menu-actions' },
-        type && !launcher ? el('a', { class: 'btn', href: '/swg/loot?slot=' + encodeURIComponent(slot) }, 'New looted component…') : null,
+        type && !launcher ? el('a', { class: 'btn', href: '/swg/shiploot?slot=' + encodeURIComponent(slot) }, 'New looted component…') : null,
         el('a', { class: 'btn', href: craftHref }, launcher ? 'New crafted ' + LAUNCHER_LABEL[launcher] + '…' : 'New crafted component…'),
         c.source !== 'default' && ship().slots[slot] && !ship().slots[slot].empty ? el('button', { type: 'button', class: 'btn', onclick: () => restoreDefault(slot) }, 'Put the default part back') : null,
         null),

@@ -1,0 +1,64 @@
+<%- include('../partials/head') %>
+<div class="page-head swg-head">
+  <div>
+    <p class="eyebrow">Star Wars Galaxies</p>
+    <h1>Quests</h1>
+  </div>
+  <div class="gd-source small">
+    <p id="qs-source" class="muted" aria-live="polite">Loading…</p>
+  </div>
+</div>
+
+<section class="card gd-shared qs-filters" aria-label="Filters">
+  <input id="qs-q" type="search" placeholder="Search quests: name, quest giver, step, reward…" aria-label="Search quests" autocomplete="off" spellcheck="false">
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">Starts on</span>
+    <div id="qs-planets" class="gd-chips" role="group" aria-label="Starting planet"></div>
+  </div>
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">CLVL</span>
+    <div class="gd-sub qs-sub">
+      <label class="gd-check gd-levels"><input type="number" id="qs-lmin" min="0" max="999" placeholder="min" aria-label="Lowest level of the toughest opponent"> to <input type="number" id="qs-lmax" min="0" max="999" placeholder="max" aria-label="Highest level of the toughest opponent"></label>
+      <label class="gd-check"><input type="checkbox" id="qs-nofight"> No fighting</label>
+      <span class="muted small">Level of the toughest opponent you have to fight</span>
+    </div>
+  </div>
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">Repeatable</span>
+    <div id="qs-reps" class="gd-chips" role="group" aria-label="Repeatability"></div>
+  </div>
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">Side</span>
+    <div id="qs-sides" class="gd-chips" role="group" aria-label="Side"></div>
+  </div>
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">Rewards</span>
+    <div id="qs-rewards" class="gd-chips" role="group" aria-label="Rewards along the way or at the end"></div>
+  </div>
+  <div class="gd-filter-row">
+    <span class="gd-filter-label">Only show</span>
+    <div class="gd-sub qs-sub">
+      <label class="gd-check"><input type="checkbox" id="qs-ground"> No space missions</label>
+      <label class="gd-check"><input type="checkbox" id="qs-free"> No requirements</label>
+      <label class="gd-check"><input type="checkbox" id="qs-lock"> With a lockout timer</label>
+    </div>
+    <button id="qs-reset" class="link small gd-reset" type="button">Clear all filters</button>
+  </div>
+</section>
+
+<div class="qs-bar">
+  <p id="qs-count" class="muted" aria-live="polite"></p>
+  <label class="gd-check small">Sort by
+    <select id="qs-sort">
+      <option value="name">Name</option>
+      <option value="low">CLVL, lowest first</option>
+      <option value="high">CLVL, highest first</option>
+      <option value="credits">Most credits</option>
+    </select>
+  </label>
+  <button id="qs-all" class="link small" type="button">Expand all</button>
+</div>
+<div id="qs-list" class="qs-list"></div>
+
+<script src="/static/swg-quests.js?v=<%= assetV %>" defer></script>
+<%- include('../partials/foot') %>

@@ -130,7 +130,9 @@ function gameNames(dir) {
     cache.set(iff, v);
     return v;
   };
-  return { strings, objectName, archives: game.archives, problems: game.problems, close: game.close };
+  // the task list of every quest, for swg-import-quests.js: [{ name, data }]
+  const questTables = () => game.names(/^datatables\/questtask\/quest\/[^/]+\.iff$/).map((name) => ({ name, data: game.read(name) })).filter((f) => f.data);
+  return { strings, objectName, questTables, archives: game.archives, problems: game.problems, close: game.close };
 }
 
 module.exports = { openGame, gameNames, readStf, readObjectName, searchOrder };

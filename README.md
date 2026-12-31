@@ -440,7 +440,7 @@ Tests: `web/test/showorder.test.js` (rules, solver, locks, sample data).
 
 ## SWG tools (`/swg`)
 
-Star Wars Galaxies tools for the NFS server: **Ship Builder**, **Ship Loot** (`/swg/loot`: looted ship components and reverse engineering), **Crafting** and **Loot** (`/swg/ground`). Each reads a data file in `web/data/` made from the server source by a script in `web/scripts/` (`swg-import-*.js`). The *Include NFS content* switch, and the NFS setting of each user, hide what public SWGEmu doesn't have.
+Star Wars Galaxies tools for the NFS server: **Ship Builder**, **Ship Loot** (`/swg/shiploot`: looted ship components and reverse engineering), **Crafting**, **Loot** (`/swg/ground`) and **Quests** (`/swg/quests`). Each reads a data file in `web/data/` made from the server source by a script in `web/scripts/` (`swg-import-*.js`). The *Include NFS content* switch, and the NFS setting of each user, hide what public SWGEmu doesn't have.
 
 ### Loot (`/swg/ground`)
 
@@ -468,6 +468,27 @@ How the numbers are worked out (ported from `LootManagerImplementation.cpp`, `Lo
 - Names come from the installed game (`C:\Program Files\SWGNFS`, or `--game "<folder>"`): the script reads the string tables and object templates in its `.tre` files (`web/lib/swgTre.js`), without changing them. `doc/insert_strings.zip` fills gaps, and anything still missing gets a name made from its script id; the script lists those.
 
 `node scripts/swg-import-ground.js <Core3 folder> --public "<label>"` rebuilds `swg-ground-public.json`, the list used to flag NFS-only content.
+
+### Quests (`/swg/quests`)
+
+Every quest line on the server, filtered by starting planet, CLVL, repeatability, side, rewards, space missions, requirements and lockouts, with a search over names, quest givers, steps and rewards. Each opens to its steps and what each one pays. The filters are kept in the address, so a filtered list can be bookmarked.
+
+**Load or refresh the data** (on the PC with the game; takes about half a minute, changes nothing in the source or the game):
+
+```powershell
+cd C:\git\hobbysite\web
+node scripts/swg-import-quests.js "C:\SWG\NFS source\swgnfs-nfs_unstable"
+```
+
+Then commit `web/data/swg-quests.json` and push. The script reads the client's quest tables and quest names for every planet straight from the game's `.tre` files, `swgnfs_zones_00.tre` included, so nothing has to be extracted first. Without the game it falls back on `quest_tables/quest_tables.zip` next to the source.
+
+Where the lines come from:
+
+- **Kashyyyk, Mustafar and the clone relics**: the quest tables, plus the custom scripts for who gives each quest and what's live. `web/lib/swgQuestLines.js` groups the quests into lines; `web/lib/swgQuestText.js` words the steps the tables only hold a signal for.
+- **Theme parks and NPC jobs**: read from the screenplays (`ThemeParkLogic`). The Jedi trials come from `jedi/trialData.lua`.
+- **Other base-game quests** (Hero of Tatooine, the Corellian corvette, the Aurilia village…) are written out by hand in `web/lib/swgQuestScripted.js`, because their steps are code. If one changes on the server, change it there.
+
+The script lists live quests that aren't in a line yet, and steps it has no words for. *CLVL* is the toughest opponent that can't be avoided: with a choice of paths the easiest counts, and for "kill 10 of a group" the group's lowest-level member. Seasonal events and the pilot squadrons' careers aren't included.
 
 ## Adding more tools later
 

@@ -324,7 +324,7 @@
     } else {
       for (const r of it.s || []) if (!HIDE.has(r[0])) stat(r[0]);
       if (it.re) row('Reverse engineering level', String(it.re));
-      if (it.c === 'ship') notes.push(el('span', null, 'Ship part stats are on the ', el('a', { href: '/swg/loot' }, 'Ship Loot'), ' page.'));
+      if (it.c === 'ship') notes.push(el('span', null, 'Ship part stats are on the ', el('a', { href: '/swg/shiploot' }, 'Ship Loot'), ' page.'));
     }
 
     for (const [name, val] of it.m || []) row(name, signed(val));
