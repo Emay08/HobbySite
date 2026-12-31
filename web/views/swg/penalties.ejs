@@ -1,0 +1,110 @@
+<%- include('../partials/head') %>
+<div class="page-head swg-head">
+  <div>
+    <p class="eyebrow"><a href="/swg/ground">Loot</a></p>
+    <h1>NFS loot penalties</h1>
+  </div>
+</div>
+
+<div class="lp">
+  <p class="lp-lead">NFS lowers loot for characters that look unattended. The checks also catch people who are playing normally but stand in one spot or kill on a steady rhythm.</p>
+
+  <section class="card">
+    <h2>How it works</h2>
+    <ul>
+      <li>Every time a mob dies, the server works out a multiplier from 0 to 1. It multiplies the <strong>chance of each loot roll</strong> and the <strong>credits</strong> on the corpse.</li>
+      <li>It doesn’t change which item you get once a roll succeeds, or the odds of yellow, exceptional and legendary quality.</li>
+      <li>All the checks below multiply together. Two at 50% leave you with 25% of your normal loot.</li>
+      <li>Loot from containers, quests and scripts isn’t affected.</li>
+      <li>The odds on the <a href="/swg/ground">Loot page</a> assume no penalty.</li>
+    </ul>
+  </section>
+
+  <section class="card lp-key">
+    <h2>In a group, only the leader is checked</h2>
+    <p>The loot goes to whichever group or solo player did the most damage. For a group, every check looks at the <strong>group leader</strong>: where they stand, when they last moved, and their own kill history. If the leader is AFK, or more than 256m away, the whole group gets nothing. If you use a pet, its damage counts as yours.</p>
+  </section>
+
+  <section class="card">
+    <h2>The checks</h2>
+    <div class="table-wrap">
+    <table class="gd-stats lp-table">
+      <thead><tr><th>Check</th><th>Starts</th><th>Worst case</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">AFK flag</th><td>While you’re flagged AFK. <code>/afk</code> turns it on and off</td><td>No loot</td></tr>
+        <tr><th scope="row">Not moving</th><td>After 10 minutes</td><td>No loot after 30 minutes</td></tr>
+        <tr><th scope="row">Distance from the kill</th><td>Beyond 128m</td><td>No loot at 256m</td></tr>
+        <tr><th scope="row">Kills from one spot</th><td>With 5 earlier kills on record, spread under 20m</td><td>25% of normal</td></tr>
+        <tr><th scope="row">Steady kill timing</th><td>With 10 earlier kills on record, varying under 2 seconds</td><td>25% of normal</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <div class="lp-grid">
+    <section class="card">
+      <h2>Not moving</h2>
+      <p>The timer runs from the last movement the server accepted, on foot or on a vehicle. Fighting doesn’t reset it. Logging in does.</p>
+      <table class="gd-stats"><thead><tr><th>Minutes still</th><th>Loot</th></tr></thead><tbody>
+        <tr><th scope="row">10 or less</th><td>100%</td></tr>
+        <tr><th scope="row">15</th><td>75%</td></tr>
+        <tr><th scope="row">20</th><td>50%</td></tr>
+        <tr><th scope="row">25</th><td>25%</td></tr>
+        <tr><th scope="row">30 or more</th><td>0%</td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="card">
+      <h2>Distance from the kill</h2>
+      <p>Measured when the mob dies, between it and you. Height is ignored.</p>
+      <table class="gd-stats"><thead><tr><th>Distance</th><th>Loot</th></tr></thead><tbody>
+        <tr><th scope="row">128m or less</th><td>100%</td></tr>
+        <tr><th scope="row">160m</th><td>81%</td></tr>
+        <tr><th scope="row">192m</th><td>58%</td></tr>
+        <tr><th scope="row">224m</th><td>31%</td></tr>
+        <tr><th scope="row">256m or more</th><td>0%</td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="card">
+      <h2>Kills from one spot</h2>
+      <p>The server remembers where <strong>you</strong> stood for your last 10 kills, not where the mobs were. The spread is roughly your average distance from the middle of those spots.</p>
+      <table class="gd-stats"><thead><tr><th>Spread</th><th>Loot</th></tr></thead><tbody>
+        <tr><th scope="row">20m or more</th><td>100%</td></tr>
+        <tr><th scope="row">15m</th><td>67%</td></tr>
+        <tr><th scope="row">10m</th><td>44%</td></tr>
+        <tr><th scope="row">5m</th><td>30%</td></tr>
+        <tr><th scope="row">Same spot</th><td>25%</td></tr>
+      </tbody></table>
+      <p class="lp-tip"><strong>To avoid it:</strong> alternate between two spots a little over 40m apart. If you do stay in one place, one kill made about 70m away clears the penalty until that kill drops out of your last 10.</p>
+    </section>
+
+    <section class="card">
+      <h2>Steady kill timing</h2>
+      <p>The server remembers when your last 20 kills happened, and looks at how much the gaps between them vary (their standard deviation).</p>
+      <table class="gd-stats"><thead><tr><th>Gaps vary by</th><th>Loot</th></tr></thead><tbody>
+        <tr><th scope="row">2 seconds or more</th><td>100%</td></tr>
+        <tr><th scope="row">1.5 seconds</th><td>67%</td></tr>
+        <tr><th scope="row">1 second</th><td>44%</td></tr>
+        <tr><th scope="row">0.5 seconds</th><td>30%</td></tr>
+        <tr><th scope="row">No variation</th><td>25%</td></tr>
+      </tbody></table>
+      <p class="lp-tip"><strong>To avoid it:</strong> normal play rarely triggers this. One pause about 9 seconds longer than your usual gap is enough to clear it for the next 20 kills or so.</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Your kill history</h2>
+    <p>Each kill is judged on the ones before it, then added to the record. So the one-spot check can first apply on your 6th kill, and the timing check on your 11th.</p>
+    <p>Nothing in the code clears the record when you travel or log out. Old kills only leave as new ones replace them. Kills that got no loot are recorded too.</p>
+    <p>In a group, kills go on the leader’s record only.</p>
+  </section>
+
+  <section class="card">
+    <h2>Example</h2>
+    <p>You farm a lair from one spot, with about 5m of movement, and haven’t gone anywhere in 15 minutes: 30% × 75% leaves <strong>22%</strong> of your normal loot. An item listed as 1 in 100 becomes about 1 in 450.</p>
+  </section>
+
+  <p class="muted small">From the NFS server source (<code>LootManagerImplementation::calculateAfkLootMultiplier</code>), read Dec 31, 2026. The numbers are the defaults in that code. The live server can override them in its settings, which aren’t in the source.</p>
+</div>
+<%- include('../partials/foot') %>

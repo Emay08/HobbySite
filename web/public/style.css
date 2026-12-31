@@ -976,7 +976,8 @@ body.wide .container { max-width: 1840px; }
 
 /* ---------- SWG Loot (ground) ---------- */
 .gd-source { margin: 0; max-width: 46ch; text-align: right; }
-.gd-source.warn { color: var(--accent); }
+.gd-source p { margin: 0; }
+#gd-source.warn { color: var(--accent); }
 .gd-shared { padding: .75rem 1rem; display: grid; gap: .55rem; margin-bottom: 1rem; }
 .gd-filter-row { display: flex; align-items: baseline; gap: .75rem; }
 .gd-filter-label { flex: 0 0 4.6rem; color: var(--muted); font-size: .85rem; }
@@ -1078,3 +1079,18 @@ body.wide .container { max-width: 1840px; }
   .gd-source { text-align: left; }
 }
 @media (max-width: 480px) { .gd-res { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- SWG loot penalties ---------- */
+.lp { max-width: 58rem; }
+.lp h2 { margin: 0 0 .5rem; }
+.lp p { margin: 0 0 .7rem; max-width: 70ch; }
+.lp ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; max-width: 72ch; }
+.lp .card > :last-child { margin-bottom: 0; }
+.lp-lead { font-size: 1.05rem; margin-bottom: 1.1rem !important; }
+.lp-key { border-color: rgba(232,176,75,.55); }
+.lp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.lp-grid > .card { margin: 0; }
+.lp-table th, .lp-table td, .lp-table thead th + th { text-align: left; }
+.lp-grid .lp-tip { margin-top: .8rem; }
+.lp a { text-decoration: underline; }
+.lp code { overflow-wrap: anywhere; }

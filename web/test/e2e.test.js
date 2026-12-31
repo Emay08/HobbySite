@@ -583,12 +583,14 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
 
   await t.test('swg ship builder: pages, ship list, save / load / delete a build', async () => {
     assert.match(await html('/home'), /SWG tools/);
+    assert.doesNotMatch(await html('/home'), /Crafting Simulator/); // one tile for all the SWG tools
     const page = await html('/swg/ships');
     assert.match(page, /<h1>Ship Builder<\/h1>/);
     assert.match(page, /Ship Builder[\s\S]*Loot[\s\S]*Crafting/);
     assert.match(await html('/swg/loot'), /Add to RE Project/);
     assert.match(await html('/swg/crafting'), /<h1>Crafting<\/h1>/);
-    assert.match(await html('/swg/ground'), /<h1>Loot<\/h1>/);
+    assert.match(await html('/swg/ground'), /<h1>Loot<\/h1>[\s\S]*href="\/swg\/ground\/penalties"/);
+    assert.match(await html('/swg/ground/penalties'), /<h1>NFS loot penalties<\/h1>/);
     const ground = await (await req('/swg/api/ground')).json();
     assert.ok(ground.items.length > 500 && ground.sources.length > 500);
     const json = { 'content-type': 'application/json', accept: 'application/json' };
@@ -682,6 +684,8 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.strictEqual((await as('/admin')).status, 403);
     const ships = await (await as('/swg/ships')).text();
     assert.doesNotMatch(ships, /Include NFS content/);
+    assert.strictEqual((await as('/swg/ground/penalties')).status, 302); // NFS only
+    assert.doesNotMatch(await (await as('/swg/ground')).text(), /penalties/);
     assert.match(ships, /name="swg-nfs" content="off"/);
     assert.deepStrictEqual((await (await as('/swg/api/builds', { headers: json })).json()).builds, []);
 

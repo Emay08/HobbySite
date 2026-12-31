@@ -56,6 +56,8 @@ router.get('/', (req, res) => res.redirect('/swg/ships'));
 router.get('/ships', page('ships', 'Ship builder', 'ships'));
 router.get('/loot', page('loot', 'Ship loot', 'loot'));
 router.get('/ground', page('ground', 'Loot', 'ground'));
+// Not in the navigation: linked from the Loot page
+router.get('/ground/penalties', (req, res, next) => (nfsOn(req) ? page('penalties', 'NFS loot penalties', 'ground')(req, res, next) : res.redirect('/swg/ground')));
 router.get('/crafting', page('crafting', 'Crafting', 'crafting'));
 
 // Users an admin has turned NFS content off for don't get NFS-only ships or schematics at all.

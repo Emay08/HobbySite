@@ -455,6 +455,8 @@ node scripts/swg-import-ground.js "C:\SWG\NFS source\swgnfs-nfs_unstable"
 
 Then commit `web/data/swg-ground.json` and push. The script follows the server's own `includeFile` chain, and reads the custom scripts from the `…CustomScripts…` folder next to the source (or from a second path you give it). Until it has run, the page shows public SWGEmu data and says so.
 
+`/swg/ground/penalties` (linked from the Loot page, not in the navigation, NFS users only) explains NFS's anti-AFK loot penalties. It's plain text in `web/views/swg/penalties.ejs`; the source is `calculateAfkLootMultiplier` in `LootManagerImplementation.cpp`, with defaults in `ConfigManager.h`.
+
 How the numbers are worked out (ported from `LootManagerImplementation.cpp`, `LootValues.cpp` and `AiAgentImplementation.cpp` in `web/public/swg-ground-calc.js`):
 
 - **Normal** drops have plain base stats, always the same. **Yellow** covers everything with improved stats that isn't exceptional or legendary, which is most drops from high-level mobs. The odds depend on the source's level; exceptional and legendary only start improving above level 50.
