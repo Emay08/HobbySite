@@ -56,6 +56,7 @@ hobbymini (home PC) – "Vault home runner" scheduled task (functions/scripts/ho
 | `sheet_trades`  | web                  | Entries from the spreadsheet import (as typed, resolved card name, duplicate/date-range info) |
 | `import_staging`| web                  | A spreadsheet import waiting for review |
 | `sessions`      | web                  | Login sessions |
+| `users`         | web                  | Everyone except the owner: password hash, role, NFS content, shared sub-sites, open password link (hash and expiry) |
 | `showorder`     | web                  | One doc (`_id: 'project'`): Show Order lists, rules, saved schedules and their locks |
 
 Prices come from GoatBots' public daily price file, keyed by MTGO catalog ID — the same number as the `ID #` column in the MTGO CSV export — so cards match exactly, including foils and different printings.
@@ -79,7 +80,14 @@ npm run hash-password          # paste the output into ADMIN_PASSWORD_HASH (in s
 npm run dev                    # http://localhost:3000
 ```
 
-There is no sign-up page and no users table: the one allowed username and its bcrypt hash live in environment variables. Login attempts are rate-limited (10 per 15 min), sessions last 14 days, cookies are `httpOnly` + `SameSite=Strict` (+ `Secure` in production), and pages send `noindex`.
+There is no sign-up page. The owner's username and bcrypt hash live in environment variables; anyone else is added on the admin page (see *Sharing the site* below). Login attempts are rate-limited (10 per 15 min), sessions last 14 days, cookies are `httpOnly` + `SameSite=Strict` (+ `Secure` in production), and pages send `noindex`.
+
+### Sharing the site
+On **Admin** (the icon at the top right), add a user, tick the sub-sites to share and leave the password blank. The page then shows a one-time link (`/invite/…`) to send them: they choose their own password with it and are signed in. It works once, for 48 hours, and only its hash is stored, so it can't be shown again. Links use `PUBLIC_HOST` as their address when it's set.
+
+- **Changing a password:** users have an account icon in the top bar. A new password signs them out on their other devices.
+- **Forgotten password:** *New password link* on the admin page. The old password works until the link is used.
+- The owner's password stays in `ADMIN_PASSWORD_HASH`. Every sub-site checks on the server that it's shared with the signed-in user.
 
 ### Browsing the collection
 The Browse list on the collection page filters and sorts the whole collection, not just the rows on screen. The triangles in each column header sort ascending or descending; cards without a value in that column always come last. The filter icon opens a panel: a checkbox list for Set and Rarity (with a box to find a set), and a slider with min and max boxes for Qty, Price and Total. The sliders move over round numbers that get further apart as they grow, and the boxes take any number. Price and Total filters leave out cards without a price. The filters and the sort are in the page's address, so they can be bookmarked. Value by set and by rarity are at the bottom of the page; clicking a set shows only that set in the list.

@@ -660,6 +660,69 @@ test('website end to end', { skip: !URI && 'TEST_MONGODB_URI not set' }, async (
     assert.strictEqual((await req('/swg/api/crafted/Energy%20layer', { method: 'DELETE', headers: json })).status, 200);
   });
 
+  await t.test('users: one-time password link, own password change, old sessions end', async () => {
+    const browser = () => {
+      let jar = '';
+      return async (p, data) => {
+        const opts = data ? { method: 'POST', body: new URLSearchParams(data) } : {};
+        const res = await fetch(BASE + p, { redirect: 'manual', ...opts, headers: { cookie: jar } });
+        const sc = res.headers.get('set-cookie');
+        if (sc) jar = sc.split(';')[0];
+        return { status: res.status, to: res.headers.get('location'), text: await res.text() };
+      };
+    };
+    const linkIn = (page) => (page.match(/value="http[^"]*(\/invite\/[\w-]{43})"/) || [])[1];
+    const users = db.collection('users');
+
+    const first = linkIn(await (await form('/admin/users', { username: 'pal', role: 'user', sites: 'swg' })).text());
+    assert.ok(first);
+    assert.ok(!JSON.stringify(await users.findOne({ _id: 'pal' })).includes(first.split('/')[2])); // only its hash is stored
+    assert.match(await html('/admin'), /Hasn’t used their link yet/);
+    assert.ok(!(await html('/admin')).includes('/invite/')); // and it isn't shown twice
+
+    // no password yet: nothing signs in, including the stand-in used for unknown names
+    const a = browser();
+    for (const password of ['', 'not-a-real-password']) assert.strictEqual((await a('/login', { username: 'pal', password })).status, 401);
+
+    // a new link replaces the first; opening a link (or a message app's preview of it) doesn't use it up
+    const link = linkIn(await (await form('/admin/users/pal/invite', {})).text());
+    assert.strictEqual((await a(first)).status, 410);
+    assert.match((await a(link)).text, /Welcome, pal/);
+    assert.strictEqual((await a(link, { password: 'short', confirm: 'short' })).status, 400);
+    assert.strictEqual((await a(link, { password: 'first password', confirm: 'other password' })).status, 400);
+    const used = await a(link, { password: 'first password', confirm: 'first password' });
+    assert.deepStrictEqual([used.status, used.to], [302, '/home']);
+    assert.match((await a('/home')).text, /Welcome back, pal/);
+    assert.strictEqual((await a('/mtgo')).status, 403);
+    assert.strictEqual((await a('/admin')).status, 403);
+    assert.strictEqual((await a(link, { password: 'stolen password', confirm: 'stolen password' })).status, 410); // once only
+
+    // changing it keeps this browser signed in and ends the others
+    const b = browser();
+    assert.strictEqual((await b('/login', { username: 'pal', password: 'first password' })).status, 302);
+    assert.strictEqual((await b('/home')).status, 200);
+    assert.strictEqual((await a('/account/password', { current: 'wrong', password: 'second password', confirm: 'second password' })).status, 400);
+    assert.strictEqual((await a('/account/password', { current: 'first password', password: 'second password', confirm: 'second password' })).status, 302);
+    assert.match((await a('/account')).text, /Password changed/);
+    assert.strictEqual((await b('/home')).status, 302);
+    assert.strictEqual((await b('/login', { username: 'pal', password: 'first password' })).status, 401);
+
+    // forgotten: a new link leaves the old password working until it is used; an expired one does nothing
+    const reset = linkIn(await (await form('/admin/users/pal/invite', {})).text());
+    assert.strictEqual((await a('/home')).status, 200);
+    await users.updateOne({ _id: 'pal' }, { $set: { 'invite.expiresAt': new Date(Date.now() - 1000) } });
+    assert.strictEqual((await b(reset)).status, 410);
+    assert.strictEqual((await b(reset, { password: 'third password', confirm: 'third password' })).status, 410);
+
+    // the owner's password isn't changed or reset here
+    assert.strictEqual((await form('/account/password', { current: 'correct horse', password: 'another password', confirm: 'another password' })).status, 400);
+    assert.strictEqual((await form('/admin/users/me/invite', {})).status, 302);
+    assert.match(await html('/admin'), /ADMIN_PASSWORD_HASH/);
+
+    await users.deleteOne({ _id: 'pal' });
+    assert.strictEqual((await a('/home')).status, 302);
+  });
+
   await t.test('users: admin page, shared sub-sites, NFS off, own saves', async () => {
     const json = { 'content-type': 'application/json', accept: 'application/json' };
     assert.match(await html('/admin'), /<h1>Users<\/h1>/);

@@ -6,6 +6,16 @@
   </div>
 </div>
 <%- include('partials/flash') %>
+<% if (link) { %>
+<section class="card">
+  <h2 class="adm-h2">Password link for <%= link.username %></h2>
+  <div class="adm-link">
+    <input type="text" id="invite-url" value="<%= link.url %>" readonly aria-label="Password link for <%= link.username %>">
+    <button class="btn primary" type="button" data-copy="invite-url">Copy</button>
+  </div>
+  <p class="muted small">Works once, for <%= hours %> hours. Anyone who has it can set the password, so send it privately. It won’t be shown again, but you can make a new one.</p>
+</section>
+<% } %>
 
 <section class="card">
   <div class="adm-table-wrap">
@@ -29,7 +39,7 @@
         </tr>
         <% for (const u of list) { const formId = 'u-' + u._id.replace(/[^a-z0-9]/g, '_'); %>
         <tr>
-          <th scope="row"><%= u.username %><div class="muted small">since <%= new Date(u.createdAt).toLocaleDateString('en-CA') %></div></th>
+          <th scope="row"><%= u.username %><div class="muted small">since <%= new Date(u.createdAt).toLocaleDateString('en-CA') %></div><% if (!u.hasPassword) { %><div class="small adm-pending"><%= u.inviteUntil ? 'Hasn’t used their link yet' : 'Link expired, make a new one' %></div><% } else if (u.inviteUntil) { %><div class="small muted">Reset link open</div><% } %></th>
           <td>
             <select name="role" form="<%= formId %>" aria-label="Role for <%= u.username %>">
               <% for (const r of roles) { %><option value="<%= r %>"<%= u.role === r ? ' selected' : '' %>><%= r === 'admin' ? 'Admin' : 'User' %></option><% } %>
@@ -47,6 +57,7 @@
           <td class="adm-actions">
             <form id="<%= formId %>" method="post" action="/admin/users/<%= encodeURIComponent(u.username) %>"><button class="btn primary" type="submit">Save</button></form>
             <a class="small adm-schem-link" href="/admin/users/<%= encodeURIComponent(u.username) %>/schematics">Crafting schematics<%= (u.craftExcluded || []).length ? ' (' + u.craftExcluded.length + ' excluded)' : '' %></a>
+            <form method="post" action="/admin/users/<%= encodeURIComponent(u.username) %>/invite" class="adm-link-form"><button class="link small" type="submit">New password link</button></form>
             <details class="adm-more">
               <summary class="link small">More</summary>
               <form method="post" action="/admin/users/<%= encodeURIComponent(u.username) %>/password" class="adm-inline">
@@ -72,7 +83,7 @@
   <h2 class="adm-h2">Add a user</h2>
   <form method="post" action="/admin/users" class="adm-add" autocomplete="off">
     <label>Username <input type="text" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._\-]{3,40}"></label>
-    <label>Password <input type="password" name="password" required minlength="10" maxlength="200" autocomplete="new-password"></label>
+    <label>Password (optional) <input type="password" name="password" placeholder="Blank: they choose it" minlength="10" maxlength="200" autocomplete="new-password"></label>
     <label>Role
       <select name="role"><option value="user" selected>User</option><option value="admin">Admin</option></select>
     </label>
@@ -85,7 +96,7 @@
     </fieldset>
     <button class="btn primary" type="submit">Add user</button>
   </form>
-  <p class="muted small">Give them the password yourself; they sign in on the same page you do. Their SWG builds, components and crafted items are their own. MTGO and the recital scheduler show your data, so share those only with people you’d let edit it.</p>
+  <p class="muted small">Leave the password blank to get a one-time link to send them; they choose their own password with it, and can change it later. If they forget it, make a new link. Their SWG builds, components and crafted items are their own. MTGO and the recital scheduler show your data, so share those only with people you’d let edit it.</p>
 </section>
 <script src="/static/admin.js?v=<%= assetV %>" defer></script>
 <%- include('partials/foot') %>

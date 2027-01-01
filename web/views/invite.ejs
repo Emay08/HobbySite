@@ -1,0 +1,21 @@
+<%- include('partials/head', { bodyClass: 'login-page' }) %>
+<div class="login-wrap">
+  <form class="login-card" method="post">
+    <h1>Welcome, <%= username %></h1>
+    <p class="muted">Choose a password to sign in with.</p>
+
+    <% if (error) { %><div class="alert" role="alert"><%= error %></div><% } %>
+
+    <label for="username">Username</label>
+    <input id="username" type="text" value="<%= username %>" autocomplete="username" readonly>
+
+    <label for="password">Password (at least 10 characters)</label>
+    <input id="password" name="password" type="password" minlength="10" maxlength="200" autocomplete="new-password" required autofocus>
+
+    <label for="confirm">Same password again</label>
+    <input id="confirm" name="confirm" type="password" minlength="10" maxlength="200" autocomplete="new-password" required>
+
+    <button type="submit" class="btn primary block">Save and sign in</button>
+  </form>
+</div>
+<%- include('partials/foot') %>

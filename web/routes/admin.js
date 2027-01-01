@@ -23,17 +23,49 @@ const handle = (fn, ok) => async (req, res, next) => {
   }
 };
 
+/** link: { username, url, expiresAt }, a one-time password link that was just made */
+async function adminPage(res, flash, link = null) {
+  res.set('Cache-Control', 'no-store');
+  res.render('admin', { title: 'Admin', list: await users.listUsers(), sites: users.SITES, roles: users.ROLES, owner: users.ownerName(), hours: users.INVITE_HOURS, flash, link });
+}
+
 router.get('/', async (req, res, next) => {
   try {
     const flash = req.session.flash || null;
     delete req.session.flash;
-    res.render('admin', { title: 'Admin', list: await users.listUsers(), sites: users.SITES, roles: users.ROLES, owner: users.ownerName(), flash });
+    await adminPage(res, flash);
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/users', handle((req) => users.createUser(req.body || {}), (req) => `Added ${req.body.username}.`));
+// Shown straight away rather than after a redirect, so the link itself is never stored.
+async function showLink(req, res, username, message) {
+  const { token, expiresAt } = await users.createInvite(username);
+  const origin = process.env.PUBLIC_HOST ? `https://${process.env.PUBLIC_HOST}` : `${req.protocol}://${req.get('host')}`;
+  await adminPage(res, { type: 'ok', message }, { username, url: `${origin}/invite/${token}`, expiresAt });
+}
+
+router.post('/users', async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const u = await users.createUser(body);
+    if (body.password) return back(req, res, 'ok', `Added ${u.username}.`);
+    await showLink(req, res, u.username, `Added ${u.username}. Send them the link below.`);
+  } catch (err) {
+    if (err instanceof users.UserError) return back(req, res, 'error', err.message);
+    next(err);
+  }
+});
+
+router.post('/users/:name/invite', async (req, res, next) => {
+  try {
+    await showLink(req, res, req.params.name, `New link for ${req.params.name}. Any earlier one has stopped working.`);
+  } catch (err) {
+    if (err instanceof users.UserError) return back(req, res, 'error', err.message);
+    next(err);
+  }
+});
 
 router.post('/users/:name', handle((req) => users.updateUser(req.params.name, req.body || {}), (req) => `Saved ${req.params.name}.`));
 

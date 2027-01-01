@@ -1,0 +1,25 @@
+<%- include('partials/head') %>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Account</p>
+    <h1><%= user.username %></h1>
+  </div>
+</div>
+<%- include('partials/flash') %>
+
+<section class="card">
+  <h2 class="adm-h2">Change your password</h2>
+  <% if (user.owner) { %>
+  <p class="muted">The owner’s password is set in the app settings (ADMIN_PASSWORD_HASH).</p>
+  <% } else { %>
+  <form method="post" action="/account/password" class="acct-form">
+    <input type="text" value="<%= user.username %>" autocomplete="username" hidden readonly>
+    <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+    <label>New password (at least 10 characters) <input type="password" name="password" minlength="10" maxlength="200" autocomplete="new-password" required></label>
+    <label>New password again <input type="password" name="confirm" minlength="10" maxlength="200" autocomplete="new-password" required></label>
+    <button class="btn primary" type="submit">Change password</button>
+  </form>
+  <p class="muted small">This signs you out on your other devices. Forgot your password? Ask the site’s owner for a new link.</p>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

@@ -894,6 +894,13 @@ form.inline { display: inline; }
 .cr-mine-panel { width: min(900px, calc(100vw - 2rem)); }
 .cr-mine-actions { display: flex; align-items: center; gap: .7rem; }
 .adm-schem-link { display: block; margin-top: .45rem; }
+.adm-actions .adm-link-form { margin-top: .45rem; }
+.adm-pending { color: var(--accent); font-weight: 500; }
+.adm-link { display: flex; gap: .5rem; margin-bottom: .6rem; }
+.adm-link input { flex: 1 1 auto; min-width: 0; }
+.acct-form { display: grid; gap: .9rem; max-width: 24rem; margin-bottom: .8rem; }
+.acct-form label { margin: 0; }
+.acct-form .btn { justify-self: start; }
 
 /* chest page: full contents */
 .chest-table { margin: 0.4rem 0; }
